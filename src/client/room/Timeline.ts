@@ -23,6 +23,7 @@ import {
   parseMatrixResp,
   printMatrixError,
 } from 'neurone/lib/matrix-request';
+import { AsyncTaskQueue } from 'neurone/lib/utils';
 import { JumpTarget, TimelineView } from './TimelineView';
 import { MessageRange, MessageBatch } from './messages';
 import { TimelineBatchManager } from './TimelineBatchManager';
@@ -35,6 +36,8 @@ import { TimelineUtils } from './TimelineUtils';
 import { EventSenderIdle, LocalEvent, LocalEventSender, LocalMessage } from './local-event';
 import { LocalEventOutbox } from './local-event/LocalEventOutbox';
 import { randomStr } from '../../app/utils/common';
+import { MessageEvent } from '../../types/matrix/room';
+import { DecryptionManager } from '../decryption';
 
 export class Timeline implements TimelineView, Disposable {
   private readonly publishKey = randomStr();
@@ -75,9 +78,19 @@ export class Timeline implements TimelineView, Disposable {
 
   private paginatingForward = false;
 
-  constructor(roomId: string, publishKey: string, request: MatrixRequest) {
+  private decryption: DecryptionManager;
+
+  private decryptQueue = new AsyncTaskQueue();
+
+  constructor(
+    roomId: string,
+    publishKey: string,
+    decryption: DecryptionManager,
+    request: MatrixRequest
+  ) {
     this.roomId = roomId;
     this.request = request;
+    this.decryption = decryption;
     this.relations = new RelationsProcessor();
 
     this.batch = new ObservableValue(MessageBatch.emptyAtForwardEnd(), this.publishKey);
@@ -97,7 +110,17 @@ export class Timeline implements TimelineView, Disposable {
       },
       this.activeThread,
       this.onSync,
-      this.onSync.subscribe(this.onSyncListener.bind(this))
+      this.onSync.subscribe(async (joinRoom) => {
+        const encryptedEvents = joinRoom.timeline?.events.filter(
+          (event) => event.type === MessageEvent.RoomMessageEncrypted
+        );
+        if (encryptedEvents && encryptedEvents.length > 0) {
+          await this.decryptQueue.enqueue(async () =>
+            Promise.all(encryptedEvents.map((event) => decryption.tryDecryptEvent(roomId, event)))
+          );
+        }
+        this.onSyncListener(joinRoom);
+      })
     );
   }
 

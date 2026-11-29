@@ -14,6 +14,7 @@ import { MatrixRequest } from 'neurone/lib/matrix-request';
 import { Timeline } from './Timeline';
 import { SyncValue } from '../sync';
 import { randomStr } from '../../app/utils/common';
+import { DecryptionManager } from '../decryption';
 
 export * from './Timeline';
 export * from './TimelineView';
@@ -21,6 +22,7 @@ export * from './TimelineView';
 export const createTimelines = (
   joinedRooms: ObservableValue<string[]>,
   syncObservable: ObservableValue<SyncValue>,
+  decryption: DecryptionManager,
   request: MatrixRequest,
   disposer: Disposer
 ): ObservableValue<Map<string, Timeline>> => {
@@ -32,7 +34,7 @@ export const createTimelines = (
     const nextTimelines = new Map(roomToTimeline.read);
     roomIds.forEach((rId) => {
       if (nextTimelines.has(rId)) return;
-      nextTimelines.set(rId, new Timeline(rId, publishKey, request));
+      nextTimelines.set(rId, new Timeline(rId, publishKey, decryption, request));
     });
     roomToTimeline.publish(publishKey, nextTimelines);
   };
@@ -78,9 +80,10 @@ export const createTimelines = (
 
     joinRooms.forEach((roomId) => {
       const joinRoom = join[roomId];
+
       const timeline = roomToTimeline.read.get(roomId);
       if (!timeline) {
-        const nT = new Timeline(roomId, publishKey, request);
+        const nT = new Timeline(roomId, publishKey, decryption, request);
         nT.onSync.publish(publishKey, joinRoom);
         unknownTimeline.push(nT);
         return;

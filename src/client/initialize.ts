@@ -124,7 +124,13 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
   const decryption = new DecryptionManager(machine);
 
   const callSessions = new CallSessions(storage, syncObservable);
-  const roomToTimeline = createTimelines(rooms.join, syncObservable, requestAuthJSON, disposer);
+  const roomToTimeline = createTimelines(
+    rooms.join,
+    syncObservable,
+    decryption,
+    requestAuthJSON,
+    disposer
+  );
   const readMarker = new ReadMarker(storage, requestAuthJSON, session.userId);
 
   const logoutObservable = createLogoutObservable(syncObservable, disposer);
