@@ -122,6 +122,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
     developerTools,
     hour24Clock,
     dateFormatString,
+    bubbleOwnRight,
   } = useSettings();
 
   const direct = useIsDirectRoom();
@@ -397,6 +398,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
         legacyUsernameColor={legacyUsernameColor || direct}
         hour24Clock={hour24Clock}
         dateFormatString={dateFormatString}
+        bubbleOwnRight={bubbleOwnRight}
       >
         {replyJSX}
         {redacted.has(event.event_id) ? (
@@ -559,6 +561,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
                 getMemberPowerTag={getMemberPowerTag}
                 accessibleTagColors={accessiblePowerTagColors}
                 legacyUsernameColor={legacyUsernameColor || direct}
+                bubbleOwnRight={bubbleOwnRight}
                 mediaAutoLoad={mediaAutoLoad}
                 urlPreview={showUrlPreview}
                 htmlReactParserOptions={htmlReactParserOptions}

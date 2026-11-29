@@ -129,6 +129,7 @@ type MessageSendingProps = {
   memberPowerTag?: MemberPowerTag;
   accessibleTagColors?: Map<string, string>;
   legacyUsernameColor?: boolean;
+  bubbleOwnRight?: boolean;
   onUserClick: MouseEventHandler<HTMLButtonElement>;
   onUsernameClick: MouseEventHandler<HTMLButtonElement>;
   children: ReactNode;
@@ -145,16 +146,21 @@ function MessageSending({
   memberPowerTag,
   accessibleTagColors,
   legacyUsernameColor,
+  bubbleOwnRight,
   onUserClick,
   onUsernameClick,
   children,
 }: MessageSendingProps) {
   const ct = useClient();
+  const roomId = useRoom();
   const { userId } = ct.session;
   const senderState = useObservableValue(sender.state);
 
   const senderDisplayName = membersAPI.getName(userId);
   const senderAvatarMxc = membersAPI.getAvatar(userId);
+
+  const memberChange = membersAPI.getMemberChangeType(userId);
+  const isNewChange = ct.directRooms.read.has(roomId) ? false : membersAPI.isNewChange(userId);
 
   return (
     <MessageBase
@@ -175,6 +181,8 @@ function MessageSending({
               avatarUrl={senderAvatarMxc}
               onUserClick={onUserClick}
               bubbleLayout={messageLayout === MessageLayout.Bubble}
+              memberChange={memberChange}
+              isNewChange={isNewChange}
             />
           )
         }
@@ -204,6 +212,7 @@ function MessageSending({
         collapse={collapse}
         messageLayout={messageLayout}
         own
+        bubbleOwnRight={bubbleOwnRight}
       >
         {children}
         {senderState instanceof EventSenderError && (
@@ -226,6 +235,7 @@ export function OutboxView({
   senders,
   messageLayout,
   messageSpacing,
+  bubbleOwnRight,
   membersAPI,
   getMemberPowerTag,
   accessibleTagColors,
@@ -242,6 +252,7 @@ export function OutboxView({
   senders: readonly LocalEventSender[];
   messageLayout: MessageLayout;
   messageSpacing: MessageSpacing;
+  bubbleOwnRight?: boolean;
   membersAPI: RoomMembersAPI;
   getMemberPowerTag: GetMemberPowerTag;
   accessibleTagColors?: Map<string, string>;
@@ -322,6 +333,7 @@ export function OutboxView({
               memberPowerTag={getMemberPowerTag(ct.session.userId)}
               accessibleTagColors={accessibleTagColors}
               legacyUsernameColor={legacyUsernameColor || direct}
+              bubbleOwnRight={bubbleOwnRight}
             >
               {replyJSX}
               <RenderMessageContent

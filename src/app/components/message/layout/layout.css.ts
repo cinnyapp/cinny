@@ -161,7 +161,8 @@ export const BubbleContentArrowLeft = style({
 });
 
 export const BubbleContentOwn = style({
-  backgroundColor: color.Secondary.ContainerHover,
+  backgroundColor: color.Primary.Container,
+  color: color.Primary.OnContainer,
   // Keep oversized content scrollable on the right.
   marginLeft: 'auto',
 });

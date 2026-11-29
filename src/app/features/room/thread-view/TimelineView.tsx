@@ -143,6 +143,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
     developerTools,
     hour24Clock,
     dateFormatString,
+    bubbleOwnRight,
   } = useSettings();
 
   const direct = useIsDirectRoom();
@@ -370,6 +371,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
         legacyUsernameColor={legacyUsernameColor || direct}
         hour24Clock={hour24Clock}
         dateFormatString={dateFormatString}
+        bubbleOwnRight={bubbleOwnRight}
       >
         {replyJSX}
         {redacted.has(event.event_id) ? (
@@ -520,6 +522,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
                 getMemberPowerTag={getMemberPowerTag}
                 accessibleTagColors={accessiblePowerTagColors}
                 legacyUsernameColor={legacyUsernameColor || direct}
+                bubbleOwnRight={bubbleOwnRight}
                 mediaAutoLoad={mediaAutoLoad}
                 urlPreview={showUrlPreview}
                 htmlReactParserOptions={htmlReactParserOptions}

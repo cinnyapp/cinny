@@ -30,7 +30,7 @@ function BubbleArrow({ variant, side = 'left' }: BubbleArrowProps) {
         fillRule="evenodd"
         clipRule="evenodd"
         d="M9.00004 8V0H4.82847C3.04666 0 2.15433 2.15428 3.41426 3.41421L8.00004 8H9.00004Z"
-        fill={side === 'right' ? color.Secondary.ContainerHover : color[variant].Container}
+        fill={color[variant].Container}
       />
     </svg>
   );
@@ -64,7 +64,10 @@ export const BubbleLayout = as<'div', BubbleLayoutProps>(
               direction="Column"
             >
               {before ? (
-                <BubbleArrow variant="SurfaceVariant" side={own ? 'right' : 'left'} />
+                <BubbleArrow
+                  variant={own ? 'Primary' : 'SurfaceVariant'}
+                  side={own ? 'right' : 'left'}
+                />
               ) : null}
               {children}
             </Box>

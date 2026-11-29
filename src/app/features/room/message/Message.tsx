@@ -70,7 +70,6 @@ import {
 } from '../../../components/message';
 import { canEditEvent, getReactionGroups } from '../../../utils/room';
 import { MessageLayout, MessageSpacing } from '../../../state/settings';
-import { useSetting } from '../../../state/hooks/settings';
 import { useRecentEmoji } from '../../../hooks/useRecentEmoji';
 import * as css from './styles.css';
 import { EventReaders } from '../../../components/event-readers';
@@ -923,6 +922,7 @@ type MessageLayoutProps = {
   collapse: boolean;
   messageLayout: MessageLayout;
   own?: boolean;
+  bubbleOwnRight?: boolean;
   onContextMenu?: MouseEventHandler<HTMLDivElement>;
   children: ReactNode;
 };
@@ -930,13 +930,13 @@ export function RenderMessageLayout({
   collapse,
   messageLayout,
   own,
+  bubbleOwnRight,
   avatar,
   username,
   time,
   onContextMenu,
   children,
 }: MessageLayoutProps) {
-  const [bubbleOwnRight] = useSetting('bubbleOwnRight');
   const ownBubble = !!own && messageLayout === MessageLayout.Bubble && bubbleOwnRight === true;
 
   const headerJSX = !collapse && (
@@ -1091,6 +1091,7 @@ export type MessageProps = {
   legacyUsernameColor?: boolean;
   hour24Clock: boolean;
   dateFormatString: string;
+  bubbleOwnRight?: boolean;
 };
 export const Message = as<'div', MessageProps>(
   (
@@ -1126,6 +1127,7 @@ export const Message = as<'div', MessageProps>(
       legacyUsernameColor,
       hour24Clock,
       dateFormatString,
+      bubbleOwnRight,
       children,
       ...props
     },
@@ -1461,6 +1463,7 @@ export const Message = as<'div', MessageProps>(
           collapse={collapse}
           messageLayout={messageLayout}
           own={senderId === ct.session.userId}
+          bubbleOwnRight={bubbleOwnRight}
           onContextMenu={handleContextMenu}
         >
           <Box direction="Column" alignSelf="Start" style={{ maxWidth: '100%' }}>
