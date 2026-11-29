@@ -72,10 +72,7 @@ export const useMarkAsRead = (roomId: string, threadId?: string) => {
     const receiptId = getReadReceiptId(roomId, ct.session.userId, threadId ?? ThreadId.Main);
     const receipt = ct.userReadReceipt.read.find((r) => r.id === receiptId);
 
-    if (
-      !receipt ||
-      (latestEvent && !ReadMarker.hasUnread(receipt, latestEvent, ct.session.userId))
-    ) {
+    if (receipt && latestEvent && !ReadMarker.hasUnread(receipt, latestEvent, ct.session.userId)) {
       return;
     }
 
