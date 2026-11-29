@@ -19,7 +19,10 @@ export function RoomViewFollowing() {
 
   const roomToLatestEvent = useObservableValue(ct.roomToLatestEvent);
   const latestEvent = roomToLatestEvent.get(roomId);
-  const eventId = latestEvent?.event_id;
 
-  return eventId ? <FollowingMembers eventId={eventId} /> : <FollowingMembersPlaceholder />;
+  return latestEvent ? (
+    <FollowingMembers eventId={latestEvent.event_id} ts={latestEvent.origin_server_ts} />
+  ) : (
+    <FollowingMembersPlaceholder />
+  );
 }

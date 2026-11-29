@@ -202,11 +202,11 @@ export const MessageAllReactionItem = as<
 export const MessageReadReceiptItem = as<
   'button',
   {
-    eventId: string;
+    ts: number;
     threadId?: string;
     onClose?: () => void;
   }
->(({ eventId, threadId, onClose, ...props }, ref) => {
+>(({ ts, threadId, onClose, ...props }, ref) => {
   const [open, setOpen] = useState(false);
 
   const handleClose = () => {
@@ -227,7 +227,7 @@ export const MessageReadReceiptItem = as<
             }}
           >
             <Modal variant="Surface" size="300">
-              <EventReaders eventId={eventId} threadId={threadId} requestClose={handleClose} />
+              <EventReaders ts={ts} threadId={threadId} requestClose={handleClose} />
             </Modal>
           </FocusTrap>
         </OverlayCenter>
@@ -1389,7 +1389,7 @@ export const Message = as<'div', MessageProps>(
                     )}
                     {!hideReadReceipts && (
                       <MessageReadReceiptItem
-                        eventId={event.event_id}
+                        ts={event.origin_server_ts}
                         threadId={threadId}
                         onClose={closeMenu}
                       />
@@ -1561,7 +1561,10 @@ export const Event = as<'div', EventProps>(
                       <Menu {...props} ref={ref}>
                         <Box direction="Column" gap="100" className={css.MessageMenuGroup}>
                           {!hideReadReceipts && (
-                            <MessageReadReceiptItem eventId={event.event_id} onClose={closeMenu} />
+                            <MessageReadReceiptItem
+                              ts={event.origin_server_ts}
+                              onClose={closeMenu}
+                            />
                           )}
                           {showDeveloperTools && (
                             <MessageSourceCodeItem event={event} onClose={closeMenu} />

@@ -31,3 +31,23 @@ export const useEventReciepts = (eventId: string, threadId?: string) => {
 
   return receipts;
 };
+
+export const useEventReceiptsAfterTs = (roomId: string, ts: number, threadId?: string) => {
+  const ct = useClient();
+
+  const receiptsResult = useObservableValuePromise(
+    useMemo(() => {
+      if (!roomId) return Promise.resolve(new ObservableValue(undefined, ''));
+      return ct.storage.readReceipt.observableRead.queryIndex('roomId', roomId);
+    }, [ct, roomId])
+  );
+
+  const receipts = useMemo(() => {
+    const rs = receiptsResult.value;
+    if (!rs) return [];
+
+    return rs?.filter((r) => r.ts > ts && r.threadId === (threadId ?? ThreadId.Main));
+  }, [receiptsResult, threadId, ts]);
+
+  return receipts;
+};

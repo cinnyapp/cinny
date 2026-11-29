@@ -14,10 +14,14 @@ import { FollowingMembers, FollowingMembersPlaceholder } from '../components';
 
 export function ThreadViewFollowing({ threadTimeline }: { threadTimeline: ThreadTimeline }) {
   const meta = useObservableValue(threadTimeline.meta);
-  const eventId = meta?.latestReplyEvent?.event_id;
+  const latestEvent = meta?.latestReplyEvent;
 
-  return eventId ? (
-    <FollowingMembers threadId={threadTimeline.threadId} eventId={eventId} />
+  return latestEvent ? (
+    <FollowingMembers
+      threadId={threadTimeline.threadId}
+      eventId={latestEvent.event_id}
+      ts={latestEvent.origin_server_ts}
+    />
   ) : (
     <FollowingMembersPlaceholder />
   );

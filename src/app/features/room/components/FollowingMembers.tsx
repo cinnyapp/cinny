@@ -31,7 +31,15 @@ export function FollowingMembersPlaceholder() {
   return <div className={css.FollowingMembersPlaceholder} />;
 }
 
-export function FollowingMembers({ eventId, threadId }: { eventId: string; threadId?: string }) {
+export function FollowingMembers({
+  eventId,
+  ts,
+  threadId,
+}: {
+  eventId: string;
+  ts: number;
+  threadId?: string;
+}) {
   const ct = useClient();
   const [open, setOpen] = useState(false);
   const membersAPI = useRoomMembersAPI();
@@ -61,11 +69,7 @@ export function FollowingMembers({ eventId, threadId }: { eventId: string; threa
               }}
             >
               <Modal variant="Surface" size="300">
-                <EventReaders
-                  eventId={eventId}
-                  threadId={threadId}
-                  requestClose={() => setOpen(false)}
-                />
+                <EventReaders ts={ts} threadId={threadId} requestClose={() => setOpen(false)} />
               </Modal>
             </FocusTrap>
           </OverlayCenter>

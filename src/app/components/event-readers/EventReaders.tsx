@@ -34,21 +34,21 @@ import { mxcToHttp } from '../../../client/mxcToHttp';
 import { useRoom } from '../../hooks/useRoom';
 import { Time } from '../message';
 import { useSettings } from '../../state/hooks/settings';
-import { useEventReciepts } from '../../hooks/useEventReceipts';
+import { useEventReceiptsAfterTs } from '../../hooks/useEventReceipts';
 
 export type EventReadersProps = {
-  eventId: string;
+  ts: number;
   threadId?: string;
   requestClose: () => void;
 };
 export const EventReaders = as<'div', EventReadersProps>(
-  ({ className, eventId, threadId, requestClose, ...props }, ref) => {
+  ({ className, ts, threadId, requestClose, ...props }, ref) => {
     const ct = useClient();
     const roomId = useRoom();
     const membersAPI = useRoomMembersAPI();
     const { hour24Clock, dateFormatString } = useSettings();
 
-    const eventReceipt = useEventReciepts(eventId, threadId);
+    const eventReceipt = useEventReceiptsAfterTs(roomId, ts, threadId);
 
     const useAuthentication = useMediaAuthentication();
     const openProfile = useOpenUserRoomProfile();
@@ -73,9 +73,9 @@ export const EventReaders = as<'div', EventReadersProps>(
           <Scroll visibility="Hover" hideTrack size="300">
             <Box className={css.Content} direction="Column">
               {Array.from(eventReceipt)
-                .sort((a, b) => a.ts - b.ts)
+                .sort((a, b) => b.ts - a.ts)
                 ?.map((receipt) => {
-                  const { userId, ts } = receipt;
+                  const { userId, ts: timestamp } = receipt;
                   const name = membersAPI.getName(userId);
                   const avatarMxcUrl = membersAPI.getAvatar(userId);
                   const avatarUrl = avatarMxcUrl
@@ -88,7 +88,7 @@ export const EventReaders = as<'div', EventReadersProps>(
 
                   return (
                     <MenuItem
-                      key={`${userId}${ts}`}
+                      key={`${userId}${timestamp}`}
                       style={{ padding: `0 ${config.space.S200}` }}
                       radii="400"
                       onClick={(event) => {
@@ -114,7 +114,7 @@ export const EventReaders = as<'div', EventReadersProps>(
                         <Time
                           hour24Clock={hour24Clock}
                           dateFormatString={dateFormatString}
-                          ts={ts}
+                          ts={timestamp}
                         />
                       }
                     >
