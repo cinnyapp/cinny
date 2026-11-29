@@ -170,7 +170,7 @@ function MessageNotifications() {
         play();
       }
 
-      if (showNotifications && Notification.permission === 'granted') {
+      if (showNotifications && notificationPermission('granted')) {
         notify(notifications.count);
       }
     }
