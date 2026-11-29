@@ -33,6 +33,7 @@ export interface Settings {
   monochromeMode?: boolean;
   isMarkdown: boolean;
   editorToolbar: boolean;
+  threadEditorToolbar: boolean;
   twitterEmoji: boolean;
   pageZoom: number;
   hideActivity: boolean;
@@ -68,6 +69,7 @@ const defaultSettings: Settings = {
   monochromeMode: false,
   isMarkdown: true,
   editorToolbar: false,
+  threadEditorToolbar: false,
   twitterEmoji: false,
   pageZoom: 100,
   hideActivity: false,

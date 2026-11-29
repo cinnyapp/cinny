@@ -141,7 +141,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
     const imagePackRooms: string[] = useImagePackRooms(roomId);
 
-    const [toolbar, setToolbar] = useSetting('editorToolbar');
+    const [toolbar, setToolbar] = useSetting(threadId ? 'threadEditorToolbar' : 'editorToolbar');
     const [autocompleteQuery, setAutocompleteQuery] =
       useState<AutocompleteQuery<AutocompletePrefix>>();
 
