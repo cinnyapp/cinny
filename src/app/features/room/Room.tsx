@@ -7,10 +7,9 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { useCallback, useRef } from 'react';
+import React, { useRef } from 'react';
 import { Box, Line } from 'folds';
 import { useParams } from 'react-router-dom';
-import { isKeyHotkey } from 'is-hotkey';
 import { useAtomValue } from 'jotai';
 import { RoomView } from './RoomView';
 import { MembersDrawer } from './MembersDrawer';
@@ -22,7 +21,6 @@ import {
   usePowerLevelsState,
 } from '../../hooks/usePowerLevels';
 import { useRoom } from '../../hooks/useRoom';
-import { useKeyDown } from '../../hooks/useKeyDown';
 import { RoomMembersAPIProvider, useCreateRoomMembersAPI } from '../../hooks/useRoomMembers';
 import {
   PowerLevelTagsContextProvider,
@@ -42,7 +40,6 @@ import { isCallRoom } from '../../utils/room';
 import { CallChatView } from './CallChatView';
 import { CallView } from '../call/CallView';
 import { CanMessageProvider } from './hooks/useCanMessage';
-import { editableActiveElement } from '../../utils/dom';
 
 export function Room() {
   const { eventId } = useParams();
@@ -62,7 +59,6 @@ export function Room() {
   const chat = useAtomValue(callChatAtom);
 
   const [isDrawer] = useSetting('isPeopleDrawer');
-  const [hideActivity] = useSetting('hideActivity');
   const screenSize = useScreenSizeContext();
   const powerLevelStateResult = usePowerLevelsState(roomId);
   const powerLevels = usePowerLevels(powerLevelStateResult.value);
@@ -71,22 +67,6 @@ export function Room() {
   const membersAPI = useCreateRoomMembersAPI(roomId);
   const membersPending = usePendingMembers(roomId);
   usePendingMemberLoader(roomId, membersPending);
-
-  useKeyDown(
-    window,
-    useCallback(
-      (evt) => {
-        if (isKeyHotkey('escape', evt)) {
-          // TODO: check overlay's
-          if (activeThreadId && threadFocusRef.current && !editableActiveElement()) {
-            timeline?.closeThread();
-          }
-          // markAsRead(mx, roomId, hideActivity);
-        }
-      },
-      [activeThreadId, timeline]
-    )
-  );
 
   const callView =
     callEmbed?.roomId === roomId ||

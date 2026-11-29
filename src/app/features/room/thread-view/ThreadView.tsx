@@ -21,6 +21,9 @@ import { ThreadViewFollowing } from './ThreadViewFollowing';
 import { ScreenSize, useScreenSizeContext } from '../../../hooks/useScreenSize';
 import { useCanMessage } from '../hooks/useCanMessage';
 import { RoomInputPlaceholder } from '../RoomInputPlaceholder';
+import { useMarkAsRead } from '../../../hooks/useMarkAsRead';
+import { useRoom } from '../../../hooks/useRoom';
+import { useEscToRead } from '../hooks/useEscToRead';
 
 type ThreadViewProps = {
   threadTimeline: ThreadTimeline;
@@ -34,11 +37,15 @@ export function ThreadView({ threadTimeline, threadFocusRef, requestClose }: Thr
   const threadInputRef = useRef<HTMLDivElement>(null);
   const threadViewRef = useRef<HTMLDivElement>(null);
   const [hideActivity] = useSetting('hideActivity');
+  const roomId = useRoom();
 
   const canMessage = useCanMessage();
 
   useThreadFocus(threadTimeline.threadId, threadFocusRef, threadViewRef);
   useEditorAutoFocus(editor, threadFocusRef, true);
+
+  const markAsRead = useMarkAsRead(roomId, threadTimeline.threadId);
+  useEscToRead(threadTimeline.threadId, threadFocusRef, markAsRead);
 
   return (
     <Page

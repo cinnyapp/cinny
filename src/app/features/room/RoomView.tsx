@@ -24,6 +24,8 @@ import { Timeline } from '../../../client/room';
 import { useEditorAutoFocus } from './hooks/useEditorAutoFocus';
 import { FollowingMembersPlaceholder } from './components';
 import { useCanMessage } from './hooks/useCanMessage';
+import { useMarkAsRead } from '../../hooks/useMarkAsRead';
+import { useEscToRead } from './hooks/useEscToRead';
 
 type RoomViewProps = {
   eventId?: string;
@@ -43,8 +45,11 @@ export function RoomView({ eventId, timeline, threadFocusRef }: RoomViewProps) {
   const roomToReplacement = useObservableValue(ct.roomToReplacement);
   const replacementRoom = roomToReplacement.get(roomId);
 
-  useEditorAutoFocus(editor, threadFocusRef, false);
   const canMessage = useCanMessage();
+  useEditorAutoFocus(editor, threadFocusRef, false);
+
+  const markAsRead = useMarkAsRead(roomId);
+  useEscToRead(undefined, threadFocusRef, markAsRead);
 
   return (
     <Page ref={roomViewRef}>
