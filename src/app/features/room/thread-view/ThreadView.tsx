@@ -23,7 +23,7 @@ import { useCanMessage } from '../hooks/useCanMessage';
 import { RoomInputPlaceholder } from '../RoomInputPlaceholder';
 import { useMarkAsRead } from '../../../hooks/useMarkAsRead';
 import { useRoom } from '../../../hooks/useRoom';
-import { useEscToRead } from '../hooks/useEscToRead';
+import { useEscToReadThread } from '../hooks/useEscToRead';
 
 type ThreadViewProps = {
   threadTimeline: ThreadTimeline;
@@ -45,7 +45,7 @@ export function ThreadView({ threadTimeline, threadFocusRef, requestClose }: Thr
   useEditorAutoFocus(editor, threadFocusRef, true);
 
   const markAsRead = useMarkAsRead(roomId, threadTimeline.threadId);
-  useEscToRead(threadTimeline.threadId, threadFocusRef, markAsRead);
+  useEscToReadThread(threadFocusRef, markAsRead);
 
   return (
     <Page

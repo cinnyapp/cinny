@@ -5,8 +5,27 @@ import { useRoom } from '../../../hooks/useRoom';
 import { useKeyDown } from '../../../hooks/useKeyDown';
 import { editableActiveElement } from '../../../utils/dom';
 
-export const useEscToRead = (
-  threadId: string | undefined,
+export const useEscToReadRoom = (
+  threadFocusRef: MutableRefObject<boolean>,
+  markAsRead: () => void
+) => {
+  useKeyDown(
+    window,
+    useCallback(
+      (evt) => {
+        if (!isKeyHotkey('escape', evt)) return;
+        if (editableActiveElement()) return;
+
+        if (!threadFocusRef.current) {
+          markAsRead();
+        }
+      },
+      [threadFocusRef, markAsRead]
+    )
+  );
+};
+
+export const useEscToReadThread = (
   threadFocusRef: MutableRefObject<boolean>,
   markAsRead: () => void
 ) => {
@@ -20,14 +39,12 @@ export const useEscToRead = (
         if (!isKeyHotkey('escape', evt)) return;
         if (editableActiveElement()) return;
 
-        if (threadId && threadFocusRef.current) {
+        if (threadFocusRef.current) {
           markAsRead();
           ct.roomToTimeline.read.get(roomId)?.closeThread();
-          return;
         }
-        markAsRead();
       },
-      [ct, roomId, threadId, threadFocusRef, markAsRead]
+      [ct, roomId, threadFocusRef, markAsRead]
     )
   );
 };

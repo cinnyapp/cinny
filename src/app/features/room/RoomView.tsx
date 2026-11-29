@@ -25,7 +25,7 @@ import { useEditorAutoFocus } from './hooks/useEditorAutoFocus';
 import { FollowingMembersPlaceholder } from './components';
 import { useCanMessage } from './hooks/useCanMessage';
 import { useMarkAsRead } from '../../hooks/useMarkAsRead';
-import { useEscToRead } from './hooks/useEscToRead';
+import { useEscToReadRoom } from './hooks/useEscToRead';
 
 type RoomViewProps = {
   eventId?: string;
@@ -49,7 +49,7 @@ export function RoomView({ eventId, timeline, threadFocusRef }: RoomViewProps) {
   useEditorAutoFocus(editor, threadFocusRef, false);
 
   const markAsRead = useMarkAsRead(roomId);
-  useEscToRead(undefined, threadFocusRef, markAsRead);
+  useEscToReadRoom(threadFocusRef, markAsRead);
 
   return (
     <Page ref={roomViewRef}>
