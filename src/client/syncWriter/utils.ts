@@ -52,6 +52,7 @@ import {
 } from '../storage/collections';
 import { ThreadId } from '../../types/matrix/room';
 import { getLatestEventSyncFilter } from '../filter';
+import { replacement } from '../room/relations';
 
 export const writeAccountData = async (
   ct: ClientContext,
@@ -228,7 +229,8 @@ export const writeJoinRoomMember = async (
 export const writeJoinRoomLatestEvent = async (
   ct: ClientContext,
   joinRooms: string[],
-  join: Record<string, JoinRoom>
+  join: Record<string, JoinRoom>,
+  fromRegularSync?: boolean
 ): Promise<void> => {
   const roomLatestEventObjects: JoinRoomLatestEventObject[] = [];
 
@@ -242,7 +244,11 @@ export const writeJoinRoomLatestEvent = async (
 
     for (let i = events.length - 1; i >= 0; i -= 1) {
       const event = events[i];
-      if (supportedTypes.includes(event.type)) {
+      const allow = fromRegularSync
+        ? supportedTypes.includes(event.type) && !replacement(event)
+        : supportedTypes.includes(event.type);
+
+      if (allow) {
         roomLatestEventObjects.push({
           id: roomId,
           event,

@@ -72,7 +72,7 @@ export const writeSync = async (ct: ClientContext, data: GetSyncOK): Promise<voi
     await writeJoinRoomState(ct, joinRooms, join);
     await writeJoinRoomSticky(ct, joinRooms, join);
     await writeJoinRoomMember(ct, joinRooms, join);
-    await writeJoinRoomLatestEvent(ct, joinRooms, join);
+    await writeJoinRoomLatestEvent(ct, joinRooms, join, true);
 
     await writeReadReceipt(ct, joinRooms, join);
 
