@@ -13,7 +13,7 @@ import { useNavigate } from 'react-router-dom';
 import { useSetting } from '../../state/hooks/settings';
 import { unreadRoomsAtom } from '../../state/room/roomToUnread';
 import { roomToNotificationsAtom } from '../../state/room/roomToNotifications';
-import { notificationPermission, setFavicon } from '../../utils/dom';
+import { notificationPermission, setFavicon, tryNotify } from '../../utils/dom';
 import LogoSVG from '../../../../public/res/svg/cinny.svg';
 import LogoUnreadSVG from '../../../../public/res/svg/cinny-unread.svg';
 import LogoHighlightSVG from '../../../../public/res/svg/cinny-highlight.svg';
@@ -102,7 +102,7 @@ function InviteNotifications() {
 
       if (invites.length > prevCount) {
         if (showNotifications && notificationPermission('granted')) {
-          notify(invites.length - prevCount);
+          tryNotify(() => notify(invites.length - prevCount));
         }
 
         if (notificationSound) {
@@ -171,7 +171,7 @@ function MessageNotifications() {
       }
 
       if (showNotifications && notificationPermission('granted')) {
-        notify(notifications.count);
+        tryNotify(() => notify(notifications.count));
       }
     }
 
