@@ -106,7 +106,6 @@ export class RelationsProcessor implements Disposable {
     // Add all extracted relations
     this.addRedacted(redactedEvents);
     this.reactions.addEvents(reactionEvents);
-    console.log(editEvents);
     this.edits.addEvents(editEvents);
     this.refs.addEvents(referenceEvents);
 

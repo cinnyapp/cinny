@@ -76,7 +76,15 @@ function AccountTile({ session }: AccountTileProps) {
     <MenuItem
       size="400"
       radii="300"
-      onClick={currentSelected ? undefined : () => setSessionUserId(userId)}
+      onClick={
+        currentSelected
+          ? undefined
+          : () => {
+              setSessionUserId(userId);
+              // TODO: remove it one we move atoms per account
+              window.location.reload();
+            }
+      }
       variant={currentSelected ? 'Success' : 'Surface'}
       aria-pressed={currentSelected}
       before={
