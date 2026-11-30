@@ -16,6 +16,7 @@ import {
 import { ClientEvent, MessageEventWithoutRoomId } from 'neurone/lib/api/types';
 import { MatrixRequest, parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
 import { MessageEvent } from '../../types/matrix/room';
+import { DecryptionManager } from '../decryption';
 
 export class TimelineUtils {
   private roomId: string;
@@ -31,6 +32,20 @@ export class TimelineUtils {
   constructor(roomId: string, request: MatrixRequest) {
     this.roomId = roomId;
     this.request = request;
+  }
+
+  public async decryptEvents(
+    decryption: DecryptionManager,
+    events: MessageEventWithoutRoomId[]
+  ): Promise<void> {
+    const encryptedEvents = events.filter(
+      (event) => event.type === MessageEvent.RoomMessageEncrypted
+    );
+    if (encryptedEvents && encryptedEvents.length > 0) {
+      await Promise.all(
+        encryptedEvents.map((event) => decryption.tryDecryptEvent(this.roomId, event))
+      );
+    }
   }
 
   public filterSupportedEvents(events: MessageEventWithoutRoomId[]): MessageEventWithoutRoomId[] {

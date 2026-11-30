@@ -34,6 +34,7 @@ import { LocalEventOutbox } from './local-event/LocalEventOutbox';
 import { EventSenderIdle, LocalEvent, LocalEventSender, LocalMessage } from './local-event';
 import { randomStr } from '../../app/utils/common';
 import { getThreadId } from '../../app/utils/room';
+import { DecryptionManager } from '../decryption';
 
 export type ThreadSyncData = {
   events: MessageEventWithoutRoomId[];
@@ -49,6 +50,8 @@ export class ThreadTimeline implements TimelineView, Disposable {
   public readonly threadId: string;
 
   private readonly request: MatrixRequest;
+
+  private decryption: DecryptionManager;
 
   private readonly disposer = new Disposer();
 
@@ -76,6 +79,7 @@ export class ThreadTimeline implements TimelineView, Disposable {
     roomId: string,
     threadId: string,
     publishKey: string,
+    decryption: DecryptionManager,
     request: MatrixRequest,
     relations: RelationsProcessor,
     rootEvent?: MessageEventWithoutRoomId
@@ -83,6 +87,7 @@ export class ThreadTimeline implements TimelineView, Disposable {
     this.roomId = roomId;
     this.threadId = threadId;
     this.request = request;
+    this.decryption = decryption;
     // NOTE: we don't have dedicated set of relations,
     // because we do not want to recurse relations to put them in thread.
     this.relations = relations;
@@ -224,6 +229,8 @@ export class ThreadTimeline implements TimelineView, Disposable {
 
       const messageEvents = this.utils.filterSupportedEvents(this.relations.pickAndFilter(chunk));
 
+      await this.utils.decryptEvents(this.decryption, messageEvents);
+
       this.batchManager.handleBackwardPagination(id, messageEvents, prevToken);
     } finally {
       this.paginatingBackward = false;
@@ -259,6 +266,8 @@ export class ThreadTimeline implements TimelineView, Disposable {
       const { prev_batch: nextToken, chunk } = result;
 
       const messageEvents = this.utils.filterSupportedEvents(this.relations.pickAndFilter(chunk));
+
+      await this.utils.decryptEvents(this.decryption, messageEvents);
 
       this.batchManager.handleForwardPagination(id, messageEvents, nextToken);
     } finally {
@@ -300,6 +309,8 @@ export class ThreadTimeline implements TimelineView, Disposable {
     const messageEvents: MessageEventWithoutRoomId[] = this.utils.filterSupportedEvents(
       this.relations.pickAndFilter(events)
     );
+
+    await this.utils.decryptEvents(this.decryption, messageEvents);
 
     const threadId = getThreadId(event);
 

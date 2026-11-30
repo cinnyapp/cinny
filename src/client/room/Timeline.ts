@@ -36,7 +36,6 @@ import { TimelineUtils } from './TimelineUtils';
 import { EventSenderIdle, LocalEvent, LocalEventSender, LocalMessage } from './local-event';
 import { LocalEventOutbox } from './local-event/LocalEventOutbox';
 import { randomStr } from '../../app/utils/common';
-import { MessageEvent } from '../../types/matrix/room';
 import { DecryptionManager } from '../decryption';
 
 export class Timeline implements TimelineView, Disposable {
@@ -111,13 +110,9 @@ export class Timeline implements TimelineView, Disposable {
       this.activeThread,
       this.onSync,
       this.onSync.subscribe(async (joinRoom) => {
-        const encryptedEvents = joinRoom.timeline?.events.filter(
-          (event) => event.type === MessageEvent.RoomMessageEncrypted
-        );
-        if (encryptedEvents && encryptedEvents.length > 0) {
-          await this.decryptQueue.enqueue(async () =>
-            Promise.all(encryptedEvents.map((event) => decryption.tryDecryptEvent(roomId, event)))
-          );
+        const { events } = joinRoom.timeline ?? {};
+        if (events) {
+          await this.decryptQueue.enqueue(() => this.utils.decryptEvents(this.decryption, events));
         }
         this.onSyncListener(joinRoom);
       })
@@ -158,7 +153,14 @@ export class Timeline implements TimelineView, Disposable {
     threadIdToEvents.forEach((events, threadId) => {
       const thread: ThreadTimeline =
         this.threads.read.get(threadId) ??
-        new ThreadTimeline(this.roomId, threadId, this.publishKey, this.request, this.relations);
+        new ThreadTimeline(
+          this.roomId,
+          threadId,
+          this.publishKey,
+          this.decryption,
+          this.request,
+          this.relations
+        );
 
       thread.onSync.publish(this.publishKey, { events, limited, prevToken });
       thread.paginateBackward(20);
@@ -199,6 +201,7 @@ export class Timeline implements TimelineView, Disposable {
         this.roomId,
         threadId,
         this.publishKey,
+        this.decryption,
         this.request,
         this.relations,
         event
@@ -232,6 +235,8 @@ export class Timeline implements TimelineView, Disposable {
       const messageEvents: MessageEventWithoutRoomId[] = this.utils.filterSupportedEvents(
         this.relations.pickAndFilter(chunk)
       );
+
+      await this.utils.decryptEvents(this.decryption, messageEvents);
 
       this.pickThreads(messageEvents);
 
@@ -272,6 +277,8 @@ export class Timeline implements TimelineView, Disposable {
         this.relations.pickAndFilter(chunk)
       );
 
+      await this.utils.decryptEvents(this.decryption, messageEvents);
+
       this.pickThreads(messageEvents);
 
       this.batchManager.handleForwardPagination(id, messageEvents, nextToken);
@@ -309,6 +316,8 @@ export class Timeline implements TimelineView, Disposable {
     const messageEvents: MessageEventWithoutRoomId[] = this.utils.filterSupportedEvents(
       this.relations.pickAndFilter(events)
     );
+
+    await this.utils.decryptEvents(this.decryption, messageEvents);
 
     this.pickThreads(messageEvents);
 
@@ -414,6 +423,7 @@ export class Timeline implements TimelineView, Disposable {
         this.roomId,
         threadId,
         this.publishKey,
+        this.decryption,
         this.request,
         this.relations,
         threadRoot
