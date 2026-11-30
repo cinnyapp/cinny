@@ -25,6 +25,8 @@ export function useSound(sound: string, loop = false) {
       audioContext.resume();
     }
 
+    if (loop) sourceRef.current?.stop();
+
     const source = audioContext.createBufferSource();
     source.buffer = audioBuffer;
     source.loop = loop;
