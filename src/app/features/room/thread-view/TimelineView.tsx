@@ -388,7 +388,8 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
                 <MessageEditor
                   style={{ maxWidth: '100%', width: '100vw' }}
                   roomId={roomId}
-                  event={contentEvent}
+                  eventId={event.event_id}
+                  contentEvent={contentEvent}
                   imagePackRooms={imagePackRooms}
                   onCancel={handleEdit}
                 />

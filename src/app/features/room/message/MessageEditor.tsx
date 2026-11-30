@@ -67,12 +67,13 @@ import {
 
 type MessageEditorProps = {
   roomId: string;
-  event: MessageEventWithoutRoomId;
+  eventId: string;
+  contentEvent: MessageEventWithoutRoomId;
   imagePackRooms?: string[];
   onCancel: () => void;
 };
 export const MessageEditor = as<'div', MessageEditorProps>(
-  ({ roomId, event, imagePackRooms, onCancel, ...props }, ref) => {
+  ({ roomId, eventId, contentEvent, imagePackRooms, onCancel, ...props }, ref) => {
     const editor = useEditor();
     const [enterForNewline] = useSetting('enterForNewline');
     const [globalToolbar] = useSetting('editorToolbar');
@@ -83,7 +84,11 @@ export const MessageEditor = as<'div', MessageEditorProps>(
     const [autocompleteQuery, setAutocompleteQuery] =
       useState<AutocompleteQuery<AutocompletePrefix>>();
 
-    const { saveState, localEventSender, save } = useSendEditedMessage(editor, event);
+    const { saveState, localEventSender, save } = useSendEditedMessage(
+      editor,
+      eventId,
+      contentEvent
+    );
 
     const senderState = useObservableValueOptionally(localEventSender?.state);
     const saving =
@@ -143,7 +148,7 @@ export const MessageEditor = as<'div', MessageEditorProps>(
     }, [editor]);
 
     const initialEditorValue = useMemo(() => {
-      const prevContent = rContent.newContent(event.content) ?? event.content;
+      const prevContent = rContent.newContent(contentEvent.content) ?? contentEvent.content;
       const customHtml = rContent.formattedBody(prevContent);
       const body = rContent.body(prevContent);
 
@@ -153,7 +158,7 @@ export const MessageEditor = as<'div', MessageEditorProps>(
           : plainToEditorInput(typeof body === 'string' ? body : '', isMarkdown);
 
       return initialValue;
-    }, [event, isMarkdown]);
+    }, [contentEvent, isMarkdown]);
 
     useEffect(() => {
       if (senderState instanceof EventSenderSuccess) {

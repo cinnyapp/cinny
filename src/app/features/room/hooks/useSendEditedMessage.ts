@@ -81,7 +81,11 @@ const useSendLocalMessage = () => {
   };
 };
 
-export const useSendEditedMessage = (editor: Editor, event: MessageEventWithoutRoomId) => {
+export const useSendEditedMessage = (
+  editor: Editor,
+  eventId: string,
+  contentEvent: MessageEventWithoutRoomId
+) => {
   const ct = useClient();
   const roomId = useRoom();
   const [isMarkdown] = useSetting('isMarkdown');
@@ -92,7 +96,7 @@ export const useSendEditedMessage = (editor: Editor, event: MessageEventWithoutR
     formattedBody?: string;
     mentions?: MentionsContent;
   } => {
-    const content = rContent.newContent(event.content) ?? event.content;
+    const content = rContent.newContent(contentEvent.content) ?? contentEvent.content;
     const body = rContent.body(content);
     const formattedBody = rContent.formattedBody(content);
 
@@ -103,7 +107,7 @@ export const useSendEditedMessage = (editor: Editor, event: MessageEventWithoutR
       formattedBody,
       mentions,
     };
-  }, [event]);
+  }, [contentEvent]);
 
   const [saveState, save] = useAsyncCallback(
     useCallback(
@@ -142,7 +146,7 @@ export const useSendEditedMessage = (editor: Editor, event: MessageEventWithoutR
         }
 
         const newContent: MessageContent = {
-          msgtype: (rContent.msgtype(event.content) as MsgType) ?? MsgType.Text,
+          msgtype: (rContent.msgtype(contentEvent.content) as MsgType) ?? MsgType.Text,
           body: plainText,
         };
 
@@ -167,15 +171,15 @@ export const useSendEditedMessage = (editor: Editor, event: MessageEventWithoutR
           body: `* ${plainText}`,
           'm.new_content': newContent,
           'm.relates_to': {
-            event_id: event.event_id,
+            event_id: eventId,
             rel_type: RelationType.Replace,
           },
         };
 
-        const messageEvent = new LocalMessage(roomId, event.type, content);
+        const messageEvent = new LocalMessage(roomId, contentEvent.type, content);
         return sendLocalMessage(messageEvent);
       },
-      [ct, roomId, editor, event, isMarkdown, getPrevContent, sendLocalMessage]
+      [ct, roomId, editor, contentEvent, eventId, isMarkdown, getPrevContent, sendLocalMessage]
     )
   );
 

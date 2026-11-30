@@ -415,7 +415,8 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
                 <MessageEditor
                   style={{ maxWidth: '100%', width: '100vw' }}
                   roomId={roomId}
-                  event={contentEvent}
+                  eventId={event.event_id}
+                  contentEvent={contentEvent}
                   imagePackRooms={imagePackRooms}
                   onCancel={handleEdit}
                 />

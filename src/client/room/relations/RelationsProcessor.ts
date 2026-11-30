@@ -77,7 +77,7 @@ export class RelationsProcessor implements Disposable {
       // Check if event itself has replacement
       const replacedWith = replaced(event);
       if (replacedWith) {
-        editEvents.push(event);
+        editEvents.push(replacedWith);
       }
 
       // Handle reactions events
@@ -106,6 +106,7 @@ export class RelationsProcessor implements Disposable {
     // Add all extracted relations
     this.addRedacted(redactedEvents);
     this.reactions.addEvents(reactionEvents);
+    console.log(editEvents);
     this.edits.addEvents(editEvents);
     this.refs.addEvents(referenceEvents);
 
