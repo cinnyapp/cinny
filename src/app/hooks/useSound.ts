@@ -9,9 +9,29 @@ Please see LICENSE file in root of repository for full details.
 
 import { useCallback, useEffect, useRef } from 'react';
 
-export function useSound(sound: string) {
+export function useSound(sound: string, loop = false) {
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioBufferRef = useRef<AudioBuffer | null>(null);
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const pendingLoopRef = useRef(false);
+
+  const start = useCallback(() => {
+    const audioContext = audioContextRef.current;
+    const audioBuffer = audioBufferRef.current;
+
+    if (!audioContext || !audioBuffer) return;
+
+    if (audioContext.state === 'suspended') {
+      audioContext.resume();
+    }
+
+    const source = audioContext.createBufferSource();
+    source.buffer = audioBuffer;
+    source.loop = loop;
+    source.connect(audioContext.destination);
+    source.start();
+    sourceRef.current = source;
+  }, [loop]);
 
   useEffect(() => {
     const audioContext = new AudioContext();
@@ -29,9 +49,9 @@ export function useSound(sound: string) {
       })
       .then((buffer) => audioContext.decodeAudioData(buffer))
       .then((decodedBuffer) => {
-        if (!cancelled) {
-          audioBufferRef.current = decodedBuffer;
-        }
+        if (cancelled) return;
+        audioBufferRef.current = decodedBuffer;
+        if (pendingLoopRef.current) start();
       })
       .catch((error) => {
         console.error('Failed to load sound:', error);
@@ -39,27 +59,25 @@ export function useSound(sound: string) {
 
     return () => {
       cancelled = true;
+      pendingLoopRef.current = false;
+      sourceRef.current?.stop();
+      sourceRef.current = null;
       audioBufferRef.current = null;
       audioContextRef.current = null;
       audioContext.close();
     };
-  }, [sound]);
+  }, [sound, start]);
 
   const play = useCallback(() => {
-    const audioContext = audioContextRef.current;
-    const audioBuffer = audioBufferRef.current;
+    pendingLoopRef.current = loop;
+    start();
+  }, [loop, start]);
 
-    if (!audioContext || !audioBuffer) return;
-
-    if (audioContext.state === 'suspended') {
-      audioContext.resume();
-    }
-
-    const source = audioContext.createBufferSource();
-    source.buffer = audioBuffer;
-    source.connect(audioContext.destination);
-    source.start();
+  const stop = useCallback(() => {
+    pendingLoopRef.current = false;
+    sourceRef.current?.stop();
+    sourceRef.current = null;
   }, []);
 
-  return { play };
+  return { play, stop };
 }
