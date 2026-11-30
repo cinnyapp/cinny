@@ -14,6 +14,7 @@ import { useObservableValue, useObservableValueListener } from '../../hooks/useO
 import { getReadReceiptId } from '../../../client/storage/collections';
 import { ClientContext } from '../../../client/context';
 import { ReadMarker } from '../../../client/ReadMarker';
+import { useRoomsNotificationPreferencesContext } from '../../hooks/useRoomsNotificationPreferences';
 
 export const unreadRoomsAtom = atom<Set<string>>(new Set<string>());
 
@@ -21,11 +22,15 @@ export const useBindUnreadRoomsAtom = (ct: ClientContext, unreadRooms: typeof un
   const setUnreadRooms = useSetAtom(unreadRooms);
   const roomToLatestEvent = useObservableValue(ct.roomToLatestEvent);
   const userReadReceipts = useObservableValue(ct.userReadReceipt);
+  const roomsNotificationPreferences = useRoomsNotificationPreferencesContext();
 
   const proccessUnread = useCallback(() => {
     const unreads = new Set<string>();
 
     Array.from(roomToLatestEvent.entries()).forEach(([roomId, event]) => {
+      if (roomsNotificationPreferences.mute.has(roomId)) {
+        return;
+      }
       const receipt = userReadReceipts.find(
         (r) => getReadReceiptId(roomId, ct.session.userId, ThreadId.Main) === r.id
       );
@@ -36,7 +41,7 @@ export const useBindUnreadRoomsAtom = (ct: ClientContext, unreadRooms: typeof un
     });
 
     setUnreadRooms(unreads);
-  }, [ct, setUnreadRooms, userReadReceipts, roomToLatestEvent]);
+  }, [ct, setUnreadRooms, userReadReceipts, roomToLatestEvent, roomsNotificationPreferences]);
 
   useEffect(() => {
     if (!ct.firstSync.read) {
