@@ -270,7 +270,8 @@ export function OutboxView({
   const timeline = useTimelineView();
   const direct = useIsDirectRoom();
 
-  const lastMessage = messageBatch.messages.events[messageBatch.size - 1];
+  const { events } = messageBatch.messages;
+  const lastMessage = events.length > 1 ? events[events.length - 1] : undefined;
 
   let prevMsg: LocalEvent | undefined =
     lastMessage && lastMessage.sender === ct.session.userId
@@ -289,7 +290,8 @@ export function OutboxView({
   return (
     <>
       {senders.map((sender) => {
-        const dayDivider = prevMsg ? !inSameDay(prevMsg.ts, sender.localEvent.ts) : false;
+        const prevMsgTs = prevMsg ? prevMsg.ts : lastMessage?.origin_server_ts;
+        const dayDivider = prevMsgTs ? !inSameDay(prevMsgTs, sender.localEvent.ts) : false;
         const replyEventId = fallbackReply(sender.localEvent.original.content)
           ? undefined
           : getReplyId(sender.localEvent.original.content);
