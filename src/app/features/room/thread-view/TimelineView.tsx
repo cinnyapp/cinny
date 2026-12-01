@@ -513,6 +513,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
             )}
             {rangeAtEnd && messageBatch.next.end && (
               <OutboxView
+                threadRootEvent={threadMeta?.rootEvent}
                 senders={localEventSenders}
                 messageBatch={messageBatch}
                 membersAPI={membersAPI}

@@ -247,6 +247,11 @@ export const fallbackReply = (content: object): boolean => {
   return false;
 };
 
+export const relatesToThread = (content: object): boolean => {
+  const relatesTo = rContent.relatesTo(content);
+  return rRelatesTo.relType(relatesTo) === RelationType.Thread;
+};
+
 export const getThreadId = (event: MessageEventWithoutRoomId): string | undefined => {
   const { content } = event;
 
