@@ -118,6 +118,28 @@ export class DecryptionManager implements Disposable {
     return event;
   }
 
+  public getDecryptedMessageEvent(
+    roomId: string,
+    event: MessageEventWithoutRoomId
+  ): MessageEventWithoutRoomId | undefined {
+    if (event.type !== MessageEvent.RoomMessageEncrypted) {
+      return undefined;
+    }
+
+    const sessionId = ObjectReader.string(event.content, 'session_id');
+    if (!sessionId) return undefined;
+
+    const eventId = event.event_id;
+    const encryptedEvent = this.messageEvents.get(roomId, sessionId, eventId);
+
+    const decryption = encryptedEvent?.decryption.read;
+    if (decryption instanceof EventDecryptionSuccess) {
+      return decryption.event;
+    }
+
+    return undefined;
+  }
+
   dispose(): void {
     this.disposer.run();
   }

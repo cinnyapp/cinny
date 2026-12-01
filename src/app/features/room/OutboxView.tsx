@@ -275,7 +275,11 @@ export function OutboxView({
   let prevMsg: LocalEvent | undefined =
     lastMessage && lastMessage.sender === ct.session.userId
       ? new LocalEvent(
-          new LocalMessage(roomId, lastMessage.type, lastMessage.content),
+          new LocalMessage(
+            roomId,
+            ct.decryption.getDecryptedMessageEvent(roomId, lastMessage)?.type ?? lastMessage.type,
+            lastMessage.content
+          ),
           new LocalMessage(roomId, lastMessage.type, lastMessage.content),
           '',
           lastMessage.origin_server_ts
