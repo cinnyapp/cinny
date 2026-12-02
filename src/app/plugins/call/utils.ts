@@ -32,6 +32,8 @@ export function getCallCapabilities(
   capabilities.add(MatrixCapabilities.MSC4407SendStickyEvent);
   capabilities.add(MatrixCapabilities.MSC4407ReceiveStickyEvent);
   capabilities.add(MatrixCapabilities.MSC4515RtcTransports);
+  capabilities.add(MatrixCapabilities.MSC4533RtcLivekitGetToken);
+  capabilities.add(MatrixCapabilities.MSC4533RtcLivekitDelegateDelayedLeave);
   capabilities.add(`org.matrix.msc2762.timeline:${roomId}`);
   capabilities.add(`org.matrix.msc2762.state:${roomId}`);
 
