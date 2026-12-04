@@ -36,6 +36,7 @@ export type AutoDiscoveryInfo = Record<string, unknown> & {
   'org.matrix.msc4143.rtc_foci'?: [
     {
       livekit_service_url: string;
+      url?: string;
       type: 'livekit';
     }
   ];
