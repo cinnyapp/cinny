@@ -326,6 +326,10 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
         new Set(threadSeries.map((ev) => membersAPI.getName(ev.sender)))
       );
       const threadReplyCounts = threadSeries.length;
+      const threadHighlight =
+        focusItem && focusItem.highlight
+          ? threadSeries.some((evt) => evt.event_id === focusItem.eventId)
+          : undefined;
       threadSeries = [];
 
       return (
@@ -338,6 +342,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
           dateFormatString={dateFormatString}
           messageSpacing={messageSpacing}
           count={threadReplyCounts}
+          highlight={threadHighlight}
           onClick={() => handleOpenThread(threadId)}
         />
       );

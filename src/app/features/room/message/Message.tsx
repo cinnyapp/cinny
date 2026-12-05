@@ -1619,6 +1619,7 @@ export function ThreadEvents({
   dateFormatString,
   messageSpacing,
   count,
+  highlight,
   onClick,
 }: {
   users: string[];
@@ -1628,10 +1629,16 @@ export function ThreadEvents({
   dateFormatString: string;
   messageSpacing: MessageSpacing;
   count: number;
+  highlight?: boolean;
   onClick?: () => void;
 }) {
   return (
-    <MessageBase className={css.MessageBase} space={messageSpacing} autoCollapse>
+    <MessageBase
+      className={css.MessageBase}
+      space={messageSpacing}
+      autoCollapse
+      highlight={highlight}
+    >
       <EventContent
         messageLayout={messageLayout}
         time={
