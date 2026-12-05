@@ -66,10 +66,13 @@ export class Timeline implements TimelineView, Disposable {
     this.publishKey
   );
 
-  public readonly activeThread = new ObservableValue<string | undefined>(
-    undefined,
-    this.publishKey
-  );
+  public readonly activeThread = new ObservableValue<
+    | {
+        rootId: string;
+        eventId?: string;
+      }
+    | undefined
+  >(undefined, this.publishKey);
 
   private utils: TimelineUtils;
 
@@ -435,10 +438,13 @@ export class Timeline implements TimelineView, Disposable {
     return threadTimeline;
   }
 
-  public openThread(threadId: string): ThreadTimeline {
+  public openThread(threadId: string, eventId?: string): ThreadTimeline {
     const threadTimeline = this.registerThread(threadId);
 
-    this.activeThread.publish(this.publishKey, threadId);
+    this.activeThread.publish(this.publishKey, {
+      rootId: threadId,
+      eventId,
+    });
     return threadTimeline;
   }
 

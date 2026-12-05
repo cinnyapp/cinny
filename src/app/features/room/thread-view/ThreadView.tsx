@@ -27,11 +27,17 @@ import { useEscToReadThread } from '../hooks/useEscToRead';
 
 type ThreadViewProps = {
   threadTimeline: ThreadTimeline;
+  eventId?: string;
   threadFocusRef: MutableRefObject<boolean>;
   requestClose: () => void;
 };
 
-export function ThreadView({ threadTimeline, threadFocusRef, requestClose }: ThreadViewProps) {
+export function ThreadView({
+  threadTimeline,
+  eventId,
+  threadFocusRef,
+  requestClose,
+}: ThreadViewProps) {
   const screenSize = useScreenSizeContext();
   const editor = useEditor();
   const threadInputRef = useRef<HTMLDivElement>(null);
@@ -84,7 +90,12 @@ export function ThreadView({ threadTimeline, threadFocusRef, requestClose }: Thr
         </Box>
       </PageHeader>
 
-      <TimelineView timeline={threadTimeline} threadInputRef={threadInputRef} editor={editor} />
+      <TimelineView
+        timeline={threadTimeline}
+        eventId={eventId}
+        threadInputRef={threadInputRef}
+        editor={editor}
+      />
       <Box shrink="No" direction="Column">
         <div style={{ padding: `0 ${config.space.S400}` }}>
           {canMessage ? (

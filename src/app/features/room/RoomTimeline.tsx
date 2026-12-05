@@ -445,7 +445,7 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
         {reactionJSX}
         {threadTimeline && (
           <ThreadSelector
-            active={threadTimeline.threadId === activeThread}
+            active={threadTimeline.threadId === activeThread?.rootId}
             thread={threadTimeline}
             hour24Clock={hour24Clock}
             dateFormatString={dateFormatString}

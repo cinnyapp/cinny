@@ -53,6 +53,7 @@ import { useObservableValue, useObservableValueListener } from '../../../hooks/u
 import { ReadReceiptObject } from '../../../../client/storage/collections';
 import { useAlive } from '../../../hooks/useAlive';
 import { useKeyDown } from '../../../hooks/useKeyDown';
+import { useRoomNavigate } from '../../../hooks/useRoomNavigate';
 
 const TimelineViewContext = createContext<TimelineView | null>(null);
 export const TimelineViewProvider = TimelineViewContext.Provider;
@@ -468,10 +469,22 @@ export const useJumpHandlers = (
   threadId?: string
 ) => {
   const ct = useClient();
+  const roomId = useRoom();
   const alive = useAlive();
+  const { navigateRoom } = useRoomNavigate();
 
   const handleOpenEvent = useCallback(
     async (evtId: string) => {
+      const evt = timeline.findEvent(evtId);
+      const evtRootId = evt && getThreadId(evt);
+      const jumpInThread = !threadId && evtRootId;
+
+      if (jumpInThread) {
+        const rt = ct.roomToTimeline.read.get(roomId);
+        rt?.openThread(evtRootId, evtId);
+        return;
+      }
+
       const index = timeline.findIndex(evtId);
       if (index !== -1) {
         scrollToItem(index, { align: 'center', behavior: 'smooth', stopInView: true });
@@ -479,15 +492,37 @@ export const useJumpHandlers = (
         return;
       }
       if (evtId !== threadId) {
-        // TODO: handle it properly
         setEventLoading(true);
-        await timeline.jumpToEvent(evtId);
+        const target = await timeline.jumpToEvent(evtId);
         if (!alive()) return;
         setEventLoading(false);
+
+        if (target.type === 'thread' && target.threadId !== threadId) {
+          // load the thead event belongs to.
+          const rt = ct.roomToTimeline.read.get(roomId);
+          rt?.openThread(target.threadId, evtId);
+        }
+        if (threadId && target.type === 'main') {
+          navigateRoom(roomId, target.eventId);
+          return;
+        }
+      }
+      if (evtId === threadId) {
+        scrollToItem(0, { align: 'end', behavior: 'smooth', stopInView: true });
       }
       setFocusItem({ eventId: evtId, highlight: true });
     },
-    [timeline, scrollToItem, setFocusItem, setEventLoading, alive, threadId]
+    [
+      timeline,
+      ct,
+      roomId,
+      scrollToItem,
+      setFocusItem,
+      setEventLoading,
+      alive,
+      threadId,
+      navigateRoom,
+    ]
   );
 
   const handleJumpToUnread = useCallback(async () => {

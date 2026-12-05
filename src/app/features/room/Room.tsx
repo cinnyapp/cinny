@@ -48,9 +48,9 @@ export function Room() {
   const roomToTimeline = useObservableValue(ct.roomToTimeline);
 
   const timeline = roomToTimeline.get(roomId);
-  const activeThreadId = useObservableValueOptionally(timeline?.activeThread);
+  const activeThread = useObservableValueOptionally(timeline?.activeThread);
   const threads = useObservableValueOptionally(timeline?.threads);
-  const threadTimeline = activeThreadId ? threads?.get(activeThreadId) : undefined;
+  const threadTimeline = activeThread ? threads?.get(activeThread.rootId) : undefined;
   const threadFocusRef = useRef<boolean>(false);
 
   const callSession = useCallSession(roomId);
@@ -127,6 +127,7 @@ export function Room() {
                     )}
                     <ThreadView
                       threadTimeline={threadTimeline}
+                      eventId={activeThread?.eventId}
                       threadFocusRef={threadFocusRef}
                       requestClose={() => timeline.closeThread()}
                     />
