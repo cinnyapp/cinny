@@ -475,7 +475,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
         />
       )}
       <Scroll ref={scrollRef} size="0" visibility="Hover" hideTrack>
-        <Box direction="Column" style={{ minHeight: '100%' }}>
+        <Box ref={timelineContainerRef} direction="Column" style={{ minHeight: '100%' }}>
           <ThreadBegins ts={threadMeta?.rootEvent.origin_server_ts ?? Date.now()} />
           <Box
             grow="No"
