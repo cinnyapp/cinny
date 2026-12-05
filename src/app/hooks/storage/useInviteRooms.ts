@@ -72,11 +72,12 @@ export const useInviteRooms = () => {
 
           const senderId = memberEvent?.sender;
           const senderEvent = members.find((member) => member.state_key === senderId);
-          const senderName =
-            senderId &&
-            ObjectReader.string(senderEvent?.content, 'displayname') &&
-            getMxIdLocalPart(senderId) &&
-            senderId;
+          const senderName = senderId
+            ? ObjectReader.string(senderEvent?.content, 'displayname') ??
+              getMxIdLocalPart(senderId) ??
+              senderId
+            : undefined;
+
           const senderAvatar = ObjectReader.string(senderEvent?.content, 'avatar_url');
 
           const isDirect =
@@ -85,7 +86,11 @@ export const useInviteRooms = () => {
           const data: InviteData = {
             roomId,
             roomAvatar: roomToAvatar.get(roomId) ?? isDirect ? senderAvatar : undefined,
-            roomName: roomToName.get(roomId) ?? roomToAlias.get(roomId) ?? roomId,
+            roomName:
+              roomToName.get(roomId) ??
+              roomToAlias.get(roomId) ??
+              (isDirect ? senderName : undefined) ??
+              roomId,
             roomTopic: roomToTopic.get(roomId),
             roomAlias: roomToAlias.get(roomId),
 
