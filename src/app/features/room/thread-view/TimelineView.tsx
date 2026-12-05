@@ -442,7 +442,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
     if (!eventJSX) return null;
 
     const dividerJSX =
-      dayDivider || replyCount ? (
+      dayDivider || replyCount || newDivider ? (
         <ComboDivider
           messageSpacing={messageSpacing}
           ts={dayDivider ? event.origin_server_ts : undefined}
