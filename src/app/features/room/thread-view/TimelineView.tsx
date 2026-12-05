@@ -43,7 +43,7 @@ import { usePowerLevelTags, usePowerLevelTagsState } from '../../../hooks/usePow
 import { ThreadTimeline } from '../../../../client/room/ThreadTimeline';
 import { useObservableValue, useObservableValueListener } from '../../../hooks/useObservableValue';
 import { useClient } from '../../../hooks/useClient';
-import { useRoomMembersAPI } from '../../../hooks/useRoomMembers';
+import { useRoomMembersAPI, useRoomMembersAPIWithCache } from '../../../hooks/useRoomMembers';
 import { useGetRoomName } from '../../../hooks/storage/useGetRoomName';
 import { useRoomHeroes } from '../../../hooks/storage/useRoomHeros';
 import {
@@ -158,7 +158,7 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
   const getRoomHeroes = useRoomHeroes();
   const getRoomName = useGetRoomName(getRoomHeroes);
 
-  const membersAPI = useRoomMembersAPI();
+  const membersAPI = useRoomMembersAPIWithCache(roomId, useRoomMembersAPI());
   const creatorsTag = useRoomCreatorsTag();
   const powerLevelTagsState = usePowerLevelTagsState(roomId);
   const powerLevelTags = usePowerLevelTags(powerLevels, powerLevelTagsState.value);
