@@ -58,7 +58,7 @@ function FaviconUpdater() {
   }, [roomToNotifications]);
 
   useEffect(() => {
-    if (unreadRooms || notificaitonCount.count > 0) {
+    if (unreadRooms.size > 0 || notificaitonCount.count > 0) {
       setFavicon(notificaitonCount.highlight ? LogoHighlightSVG : LogoUnreadSVG);
     } else {
       setFavicon(LogoSVG);
