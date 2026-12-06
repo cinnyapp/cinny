@@ -11,7 +11,6 @@ import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useAtomValue } from 'jotai';
 import { useNavigate } from 'react-router-dom';
 import { useSetting } from '../../state/hooks/settings';
-import { unreadRoomsAtom } from '../../state/room/roomToUnread';
 import { roomToNotificationsAtom } from '../../state/room/roomToNotifications';
 import { notificationPermission, setFavicon, tryNotify } from '../../utils/dom';
 import LogoSVG from '../../../../public/res/svg/cinny.svg';
@@ -49,7 +48,6 @@ function PageZoomFeature() {
 }
 
 function FaviconUpdater() {
-  const unreadRooms = useAtomValue(unreadRoomsAtom);
   const roomToNotifications = useAtomValue(roomToNotificationsAtom);
 
   const notificaitonCount = useMemo(() => {
@@ -58,12 +56,12 @@ function FaviconUpdater() {
   }, [roomToNotifications]);
 
   useEffect(() => {
-    if (unreadRooms.size > 0 || notificaitonCount.count > 0) {
+    if (notificaitonCount.count > 0) {
       setFavicon(notificaitonCount.highlight ? LogoHighlightSVG : LogoUnreadSVG);
     } else {
       setFavicon(LogoSVG);
     }
-  }, [unreadRooms, notificaitonCount]);
+  }, [notificaitonCount]);
 
   return null;
 }
