@@ -23,14 +23,16 @@ export const useBindUnreadRoomsAtom = (ct: ClientContext, unreadRooms: typeof un
   const roomToLatestEvent = useObservableValue(ct.roomToLatestEvent);
   const userReadReceipts = useObservableValue(ct.userReadReceipt);
   const roomsNotificationPreferences = useRoomsNotificationPreferencesContext();
+  const spaceRooms = useObservableValue(ct.spaceRooms);
 
   const proccessUnread = useCallback(() => {
     const unreads = new Set<string>();
 
     Array.from(roomToLatestEvent.entries()).forEach(([roomId, event]) => {
-      if (roomsNotificationPreferences.mute.has(roomId)) {
+      if (spaceRooms.has(roomId) || roomsNotificationPreferences.mute.has(roomId)) {
         return;
       }
+
       const receipt = userReadReceipts.find(
         (r) => getReadReceiptId(roomId, ct.session.userId, ThreadId.Main) === r.id
       );
@@ -41,7 +43,14 @@ export const useBindUnreadRoomsAtom = (ct: ClientContext, unreadRooms: typeof un
     });
 
     setUnreadRooms(unreads);
-  }, [ct, setUnreadRooms, userReadReceipts, roomToLatestEvent, roomsNotificationPreferences]);
+  }, [
+    ct,
+    setUnreadRooms,
+    userReadReceipts,
+    roomToLatestEvent,
+    roomsNotificationPreferences,
+    spaceRooms,
+  ]);
 
   useEffect(() => {
     if (!ct.firstSync.read) {

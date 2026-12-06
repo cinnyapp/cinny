@@ -29,13 +29,14 @@ export const useBindRoomToNotificationsAtom = (
   const roomsNotificationPreferences = useRoomsNotificationPreferencesContext();
   const notifications = useObservableValue(ct.notifications);
   const threadNotifications = useObservableValue(ct.threadNotifications);
+  const spaceRooms = useObservableValue(ct.spaceRooms);
 
   const processNotifications = useCallback(() => {
     const { mute } = roomsNotificationPreferences;
 
     const roomToThreadsNotifications = new Map<string, Map<string, UnreadNotificationCounts>>();
     threadNotifications.forEach((item) => {
-      if (mute.has(item.roomId)) return;
+      if (spaceRooms.has(item.roomId) || mute.has(item.roomId)) return;
 
       const tn: Map<string, UnreadNotificationCounts> =
         roomToThreadsNotifications.get(item.roomId) ?? new Map();
@@ -45,7 +46,7 @@ export const useBindRoomToNotificationsAtom = (
 
     const roomToNotifications: RoomToNotifications = new Map();
     notifications.forEach((item) => {
-      if (mute.has(item.id)) return;
+      if (spaceRooms.has(item.id) || mute.has(item.id)) return;
 
       roomToNotifications.set(item.id, {
         ...item.unread,
@@ -60,7 +61,13 @@ export const useBindRoomToNotificationsAtom = (
     });
 
     setNotificationAtom(roomToNotifications);
-  }, [notifications, threadNotifications, setNotificationAtom, roomsNotificationPreferences]);
+  }, [
+    notifications,
+    threadNotifications,
+    setNotificationAtom,
+    roomsNotificationPreferences,
+    spaceRooms,
+  ]);
 
   useEffect(() => {
     if (!ct.firstSync.read) {
