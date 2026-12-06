@@ -95,6 +95,7 @@ import { MessageEditor } from './message/MessageEditor';
 import { useSendReaction } from './hooks/useSendReaction';
 import { useWindowFocus } from '../../hooks/useWindowFocus';
 import { useMarkAsRead } from '../../hooks/useMarkAsRead';
+import { useRoomNavigate } from '../../hooks/useRoomNavigate';
 
 type RoomTimelineProps = {
   eventId?: string;
@@ -253,11 +254,13 @@ export function RoomTimeline({ eventId, roomInputRef, editor, timeline }: RoomTi
     setEventLoading
   );
 
+  const { navigateRoom } = useRoomNavigate();
   useEffect(() => {
     if (eventId) {
       handleOpenEvent(eventId);
+      navigateRoom(roomId, undefined, { replace: true });
     }
-  }, [eventId, handleOpenEvent]);
+  }, [roomId, eventId, navigateRoom, handleOpenEvent]);
 
   const handleUserClick = useUserClickHandler();
   const handleUsernameClick = useUsernameClickHandler(editor);

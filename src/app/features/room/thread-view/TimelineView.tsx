@@ -276,8 +276,10 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
   useEffect(() => {
     if (eventId) {
       handleOpenEvent(eventId);
+      const t = ct.roomToTimeline.read.get(roomId);
+      t?.openThread(timeline.threadId);
     }
-  }, [eventId, handleOpenEvent]);
+  }, [ct, roomId, eventId, timeline, handleOpenEvent]);
 
   const handleUserClick = useUserClickHandler();
   const handleUsernameClick = useUsernameClickHandler(editor);
