@@ -60,7 +60,7 @@ export function About({ requestClose }: AboutProps) {
                   <Box direction="Column" gap="100">
                     <Box gap="100" alignItems="End">
                       <Text size="H3">Cinny</Text>
-                      <Text size="T200">v4.12.8</Text>
+                      <Text size="T200">v5.0.0</Text>
                     </Box>
                     <Text>Yet another matrix client.</Text>
                   </Box>
