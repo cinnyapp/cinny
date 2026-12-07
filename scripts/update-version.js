@@ -27,7 +27,7 @@ console.log(`Updated package.json and package-lock.json → ${version}`);
 // Update UI version references
 const files = [
   'src/app/features/settings/about/About.tsx',
-  'src/app/pages/auth-layout/AuthFooter.tsx',
+  'src/app/components/auth-layout/AuthFooter.tsx',
   'src/app/pages/client/WelcomePage.tsx',
 ];
 
