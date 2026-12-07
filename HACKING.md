@@ -55,5 +55,5 @@ consistent code syntax, so make sure your pull request follow it.
 
 ## Helpful links
 
-- [BEM methodology](http://getbem.com/introduction/)
+- [BEM methodology](https://github.com/getbem/getbem.github.io/blob/master/src/pages/introduction.mdx)
 - [Atomic design](https://bradfrost.com/blog/post/atomic-web-design/)
