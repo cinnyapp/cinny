@@ -53,7 +53,7 @@ const permittedHtmlTags = [
   'summary',
 ];
 
-const urlSchemes = ['https', 'http', 'ftp', 'mailto', 'magnet'];
+const urlSchemes = ['https', 'http', 'ftp', 'mailto', 'magnet', 'matrix'];
 
 const permittedTagToAttributes = {
   font: ['style', 'data-mx-bg-color', 'data-mx-color', 'color'],

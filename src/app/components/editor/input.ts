@@ -39,6 +39,12 @@ import {
   escapeMarkdownInlineSequences,
   escapeMarkdownBlockSequences,
 } from '../../plugins/markdown';
+import {
+  parseMatrixUriRoom,
+  parseMatrixUriRoomEvent,
+  parseMatrixUriUser,
+  testMatrixUri,
+} from '../../plugins/matrix-uri';
 
 type ProcessTextCallback = (text: string) => string;
 
@@ -112,12 +118,13 @@ const getInlineNonMarkElement = (node: Element): MentionElement | EmoticonElemen
   if (node.name === 'a') {
     const href = tryDecodeURIComponent(node.attribs.href);
     if (typeof href !== 'string') return undefined;
-    if (testMatrixTo(href)) {
-      const userMention = parseMatrixToUser(href);
+    const matrixUri = testMatrixUri(href);
+    if (matrixUri || testMatrixTo(href)) {
+      const userMention = matrixUri ? parseMatrixUriUser(href) : parseMatrixToUser(href);
       if (userMention) {
         return createMentionElement(userMention, getText(node) || userMention, false);
       }
-      const roomMention = parseMatrixToRoom(href);
+      const roomMention = matrixUri ? parseMatrixUriRoom(href) : parseMatrixToRoom(href);
       if (roomMention) {
         return createMentionElement(
           roomMention.roomIdOrAlias,
@@ -127,7 +134,7 @@ const getInlineNonMarkElement = (node: Element): MentionElement | EmoticonElemen
           roomMention.viaServers
         );
       }
-      const eventMention = parseMatrixToRoomEvent(href);
+      const eventMention = matrixUri ? parseMatrixUriRoomEvent(href) : parseMatrixToRoomEvent(href);
       if (eventMention) {
         return createMentionElement(
           eventMention.roomIdOrAlias,
