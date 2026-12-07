@@ -129,7 +129,7 @@ export const RoomInput = forwardRef<HTMLDivElement, RoomInputProps>(
 
     const [uploadBoard, setUploadBoard] = useState(true);
     const { uploadItems, addUploadItems, removeUploadItem, updateUploadMetadata, dropUploads } =
-      useUploadItems();
+      useUploadItems(threadId);
     useEffect(() => setUploadBoard(true), [uploadItems]); // open upload board so items start uploading in UploadCard
     const { pickFile, handlePaste, dropZoneVisible } = useUploadItemPicker(
       fileDropContainerRef,
