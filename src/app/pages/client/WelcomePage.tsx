@@ -33,7 +33,7 @@ export function WelcomePage() {
                   target="_blank"
                   rel="noreferrer noopener"
                 >
-                  v5.0.0
+                  v5.0.1
                 </a>
               </span>
             }
