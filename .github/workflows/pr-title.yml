@@ -5,6 +5,8 @@ on:
     types:
       - opened
       - edited
+permissions:
+  pull-requests: read
 
 jobs:
   lint:
