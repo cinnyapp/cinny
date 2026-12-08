@@ -120,6 +120,19 @@ export const trimTrailingSlash = (str: string): string => str.replace(END_SLASHE
 
 export const trimSlash = (str: string): string => trimLeadingSlash(trimTrailingSlash(str));
 
+/**
+ * Removes trailing '=' characters from a string.
+ */
+export function trimTrailingEquals(input: string): string {
+  let end = input.length;
+
+  while (end > 0 && input.charCodeAt(end - 1) === 0x3d /*=*/) {
+    end -= 1;
+  }
+
+  return end === input.length ? input : input.slice(0, end);
+}
+
 export const nameInitials = (str: string | undefined | null, len = 1): string => {
   if (!str) return '�';
   return [...str].slice(0, len).join('') || '�';
