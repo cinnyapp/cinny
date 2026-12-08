@@ -53,31 +53,25 @@ export class SyncResponseManager implements Disposable {
     this.syncTokenObservable = syncTokenObservable;
     this.callbacks = callbacks;
 
-    this.disposer.collect(
-      this.syncTokenObservable.subscribe(this.handleSyncToken.bind(this)),
-      this.ct.sync.observable.subscribe(this.handleSync.bind(this))
-    );
+    this.disposer.collect(this.ct.sync.observable.subscribe(this.handleSync.bind(this)));
   }
-
-  private handleSyncToken = (sinceToken?: string) => {
-    if (sinceToken === undefined) return;
-    if (this.firstSync) {
-      // We will call onSyncToken explicitly
-      // after syncLatestEvent completes to prevent race
-      return;
-    }
-    this.callbacks.onSyncToken(sinceToken);
-  };
 
   private async handleSync(syncValue: SyncValue) {
     const [, response] = syncValue ?? [];
     if (!response) return;
 
-    // TODO: make it error safe or we can miss saving since token.
-    // resulting in staled sync loop
-    await this.beforeWrite(response);
-    await writeSync(this.ct, response);
-    await this.afterWrite(response.next_batch);
+    try {
+      await this.beforeWrite(response);
+      await writeSync(this.ct, response);
+      await this.afterWrite(response.next_batch);
+    } catch (error) {
+      console.error('Failed to write sync properly!');
+      console.error(error);
+    }
+
+    queueMicrotask(() => {
+      this.callbacks.onSyncToken(response.next_batch);
+    });
   }
 
   private async beforeWrite(data: GetSyncOK) {
@@ -122,7 +116,6 @@ export class SyncResponseManager implements Disposable {
       const [err] = await to(syncLatestEvent(this.ct, currentSyncToken));
       if (err) console.error(err);
       this.firstSync = false;
-      this.callbacks.onSyncToken(nextBatch);
     }
   }
 
