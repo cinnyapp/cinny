@@ -19,6 +19,7 @@ import {
 import { PasswordInput } from './password-input';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useAlive } from '../hooks/useAlive';
+import { trimTrailingEquals } from '../utils/common';
 
 type SecretStorageRecoveryPassphraseProps = {
   processing?: boolean;
@@ -48,7 +49,10 @@ export function SecretStorageRecoveryPassphrase({
           keyDescription.iv
         );
 
-        if (regeneratedMac !== keyDescription.mac) {
+        if (
+          keyDescription.mac &&
+          trimTrailingEquals(regeneratedMac) !== trimTrailingEquals(keyDescription.mac)
+        ) {
           throw new Error('Invalid recovery passphrase.');
         }
 
@@ -145,7 +149,10 @@ export function SecretStorageRecoveryKey({
           keyDescription.iv
         );
 
-        if (regeneratedMac !== keyDescription.mac) {
+        if (
+          keyDescription.mac &&
+          trimTrailingEquals(regeneratedMac) !== trimTrailingEquals(keyDescription.mac)
+        ) {
           throw new Error('Invalid recovery key.');
         }
 
