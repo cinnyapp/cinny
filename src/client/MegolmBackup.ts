@@ -11,7 +11,7 @@ import { getKeys, GetKeysOK, PutKeysOK } from 'neurone/lib/api/matrix/client/v3/
 import { BackupVersionInfo } from 'neurone/lib/api/types';
 import { Machine } from 'neurone/lib/crypto/machine';
 import { KeyBackup, RoomKeysImportResult } from 'neurone/lib/crypto/machine/backup';
-import { MatrixError, MatrixRequest, parseMatrixResp } from 'neurone/lib/matrix-request';
+import { MatrixRequest, parseMatrixResp } from 'neurone/lib/matrix-request';
 import { Base64 } from 'neurone/lib/utils';
 import { Disposable, Disposer } from 'neurone/lib/utils/disposable';
 import { ObservableValue } from 'neurone/lib/utils/observable';
@@ -40,7 +40,7 @@ export type ImportBackupDone = {
 };
 export type ImportBackupError = {
   type: 'error';
-  error: MatrixError;
+  error: Error;
 };
 
 export type BackupRestoreState =
@@ -214,7 +214,7 @@ export class MegolmBackup implements Disposable {
     if (error) {
       this.restoreState.publish(this.publishKey, {
         type: 'error',
-        error,
+        error: new Error(error.data.error ?? error.data.errcode ?? 'Failed to download backup!'),
       });
       return;
     }
@@ -231,11 +231,18 @@ export class MegolmBackup implements Disposable {
       });
     };
 
-    const importResult = await keyBackup.importBackup(result.rooms, handleImportProgress);
-    this.restoreState.publish(this.publishKey, {
-      type: 'done',
-      result: importResult,
-    });
+    try {
+      const importResult = await keyBackup.importBackup(result.rooms, handleImportProgress);
+      this.restoreState.publish(this.publishKey, {
+        type: 'done',
+        result: importResult,
+      });
+    } catch (e) {
+      this.restoreState.publish(this.publishKey, {
+        type: 'error',
+        error: e instanceof Error ? e : new Error('Failed to import backup!'),
+      });
+    }
   }
 
   dispose(): void {

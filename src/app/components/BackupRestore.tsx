@@ -243,7 +243,7 @@ export function BackupRestoreTile() {
       )}
       {restoreState.type === 'error' && (
         <Text size="T200" style={{ color: color.Critical.Main }}>
-          <b>{restoreState.error.data.error ?? restoreState.error.data.errcode}</b>
+          <b>{restoreState.error.message}</b>
         </Text>
       )}
     </InfoCard>
