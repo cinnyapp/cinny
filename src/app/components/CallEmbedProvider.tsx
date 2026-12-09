@@ -44,6 +44,7 @@ import { CallEmbed } from '../plugins/call';
 import { useSelectedRoom } from '../hooks/router/useSelectedRoom';
 import { ScreenSize, useScreenSizeContext } from '../hooks/useScreenSize';
 import CallSound from '../../../public/sound/call.ogg';
+import { useSound } from '../hooks/useSound';
 import { useCallMembersChange, useCallSession } from '../hooks/useCall';
 import { mDirectAtom } from '../state/mDirectList';
 import { useMediaAuthentication } from '../hooks/useMediaAuthentication';
@@ -92,7 +93,7 @@ function IncomingCall({ dm, info, onIgnore, onAnswer, onReject }: IncomingCallPr
   const canAnswer = livekitSupported && rtcSupported;
   const { roomId } = info;
 
-  const audioRef = useRef<HTMLAudioElement>(null);
+  const { play, stop } = useSound(CallSound, true);
 
   const getRoomHeroes = useRoomHeroes();
   const getRoomName = useGetRoomName(getRoomHeroes);
@@ -122,122 +123,113 @@ function IncomingCall({ dm, info, onIgnore, onAnswer, onReject }: IncomingCallPr
     )
   );
 
-  const playSound = useCallback(() => {
-    const audioElement = audioRef.current;
-    audioElement?.play();
-  }, []);
-
   useEffect(() => {
     if (!info.silent) {
-      playSound();
+      play();
     }
-  }, [playSound, info.silent]);
+    return stop;
+  }, [play, stop, info.silent]);
 
   return (
-    <>
-      <Overlay open backdrop={<OverlayBackdrop />}>
-        <OverlayCenter>
-          <FocusTrap
-            focusTrapOptions={{
-              initialFocus: false,
-              onDeactivate: () => onIgnore(),
-              clickOutsideDeactivates: false,
-              escapeDeactivates: false,
-            }}
-          >
-            <Dialog style={{ maxWidth: toRem(324) }}>
-              <Box style={{ padding: config.space.S400 }} direction="Column" gap="700">
-                <Text size="T200" align="Center">
-                  {info.sender}
-                </Text>
-                <Box direction="Column" gap="500" alignItems="Center">
-                  <Box shrink="No">
-                    <Avatar size="500" className={CallAvatarAnimation}>
-                      <RoomAvatar
-                        roomId={roomId}
-                        src={avatarUrl}
-                        alt={roomName}
-                        renderFallback={() => (
-                          <RoomIcon
-                            roomType={ct.roomToType.read.get(roomId)}
-                            size="400"
-                            joinRule={ct.roomToJoinRule.read.get(roomId)}
-                            filled
-                          />
-                        )}
-                      />
-                    </Avatar>
-                  </Box>
-                  <Box grow="Yes" direction="Column" gap="100" alignItems="Center">
-                    <Text size="H3" align="Center" truncate>
-                      {roomName}
-                    </Text>
-                    <Text size="T300" align="Center">
-                      Incoming Call
-                    </Text>
-                  </Box>
+    <Overlay open backdrop={<OverlayBackdrop />}>
+      <OverlayCenter>
+        <FocusTrap
+          focusTrapOptions={{
+            initialFocus: false,
+            onDeactivate: () => onIgnore(),
+            clickOutsideDeactivates: false,
+            escapeDeactivates: false,
+          }}
+        >
+          <Dialog style={{ maxWidth: toRem(324) }}>
+            <Box style={{ padding: config.space.S400 }} direction="Column" gap="700">
+              <Text size="T200" align="Center">
+                {info.sender}
+              </Text>
+              <Box direction="Column" gap="500" alignItems="Center">
+                <Box shrink="No">
+                  <Avatar size="500" className={CallAvatarAnimation}>
+                    <RoomAvatar
+                      roomId={roomId}
+                      src={avatarUrl}
+                      alt={roomName}
+                      renderFallback={() => (
+                        <RoomIcon
+                          roomType={ct.roomToType.read.get(roomId)}
+                          size="400"
+                          joinRule={ct.roomToJoinRule.read.get(roomId)}
+                          filled
+                        />
+                      )}
+                    />
+                  </Avatar>
                 </Box>
-                {!livekitSupported && (
-                  <Text
-                    style={{ margin: 'auto', color: color.Critical.Main }}
-                    size="L400"
-                    align="Center"
-                  >
-                    Your homeserver does not support calling.
+                <Box grow="Yes" direction="Column" gap="100" alignItems="Center">
+                  <Text size="H3" align="Center" truncate>
+                    {roomName}
                   </Text>
-                )}
-                {!webRTCSupported && (
-                  <Text
-                    style={{ margin: 'auto', color: color.Critical.Main }}
-                    size="L400"
-                    align="Center"
-                  >
-                    Your browser does not support WebRTC, which is required for calling.
+                  <Text size="T300" align="Center">
+                    Incoming Call
                   </Text>
-                )}
-                <Box direction="Column" gap="300">
-                  <Button
-                    style={{ flexGrow: 1 }}
-                    variant="Success"
-                    size="400"
-                    radii="400"
-                    onClick={() => onAnswer(roomId, info.intent === 'video')}
-                    before={
-                      <Icon
-                        size="200"
-                        src={info.intent === 'video' ? Icons.VideoCamera : Icons.Phone}
-                        filled
-                      />
-                    }
-                    disabled={!canAnswer}
-                  >
-                    <Text as="span" size="B400">
-                      Answer
-                    </Text>
-                  </Button>
-                  <Button
-                    style={{ flexGrow: 1 }}
-                    variant="Success"
-                    fill="Soft"
-                    size="400"
-                    radii="400"
-                    onClick={() => (dm ? onReject(roomId, info.refEventId) : onIgnore())}
-                    before={<Icon size="200" src={Icons.Cross} filled />}
-                  >
-                    <Text as="span" size="B400">
-                      {dm ? 'Reject' : 'Ignore'}
-                    </Text>
-                  </Button>
                 </Box>
               </Box>
-            </Dialog>
-          </FocusTrap>
-        </OverlayCenter>
-      </Overlay>
-      <audio ref={audioRef} loop style={{ display: 'none' }}>
-        <source src={CallSound} type="audio/ogg" />
-      </audio>
-    </>
+              {!livekitSupported && (
+                <Text
+                  style={{ margin: 'auto', color: color.Critical.Main }}
+                  size="L400"
+                  align="Center"
+                >
+                  Your homeserver does not support calling.
+                </Text>
+              )}
+              {!webRTCSupported && (
+                <Text
+                  style={{ margin: 'auto', color: color.Critical.Main }}
+                  size="L400"
+                  align="Center"
+                >
+                  Your browser does not support WebRTC, which is required for calling.
+                </Text>
+              )}
+              <Box direction="Column" gap="300">
+                <Button
+                  style={{ flexGrow: 1 }}
+                  variant="Success"
+                  size="400"
+                  radii="400"
+                  onClick={() => onAnswer(roomId, info.intent === 'video')}
+                  before={
+                    <Icon
+                      size="200"
+                      src={info.intent === 'video' ? Icons.VideoCamera : Icons.Phone}
+                      filled
+                    />
+                  }
+                  disabled={!canAnswer}
+                >
+                  <Text as="span" size="B400">
+                    Answer
+                  </Text>
+                </Button>
+                <Button
+                  style={{ flexGrow: 1 }}
+                  variant="Success"
+                  fill="Soft"
+                  size="400"
+                  radii="400"
+                  onClick={() => (dm ? onReject(roomId, info.refEventId) : onIgnore())}
+                  before={<Icon size="200" src={Icons.Cross} filled />}
+                >
+                  <Text as="span" size="B400">
+                    {dm ? 'Reject' : 'Ignore'}
+                  </Text>
+                </Button>
+              </Box>
+            </Box>
+          </Dialog>
+        </FocusTrap>
+      </OverlayCenter>
+    </Overlay>
   );
 }
 
