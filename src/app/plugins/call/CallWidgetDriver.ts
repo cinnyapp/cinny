@@ -317,6 +317,7 @@ export class CallWidgetDriver extends WidgetDriver {
     contentMap: { [userId: string]: { [deviceId: string]: object } }
   ): Promise<void> {
     let messages = contentMap;
+    let sendEventType = eventType;
 
     if (encrypted) {
       const users = Object.keys(contentMap);
@@ -324,45 +325,55 @@ export class CallWidgetDriver extends WidgetDriver {
 
       const encryptedContentMap: { [userId: string]: { [deviceId: string]: object } } = {};
 
-      await Promise.allSettled(
+      await Promise.all(
         Object.entries(contentMap).map(async ([userId, userContentMap]) => {
-          encryptedContentMap[userId] = {};
+          const userMessages: { [deviceId: string]: object } = {};
 
           await Promise.all(
             Object.entries(userContentMap).map(async ([deviceId, payload]) => {
-              const userDevice = await this.ct.machine.userTracker.getDevice(userId, deviceId);
-
-              if (!userDevice) {
-                throw new Error(`Device not found: ${userId} / ${deviceId}`);
-              }
-
               try {
-                const encryptedPayload = userDevice.encryptToDeviceEvent(eventType, payload);
+                const userDevice = await this.ct.machine.userTracker.getDevice(userId, deviceId);
+
+                if (!userDevice) {
+                  console.warn(`Device not found: ${userId} / ${deviceId}`);
+                  return;
+                }
+
+                const encryptedPayload = JSON.parse(
+                  await userDevice.encryptToDeviceEvent(eventType, payload)
+                ) as unknown;
 
                 if (encryptedPayload == null || typeof encryptedPayload !== 'object') {
                   throw new Error('Encryption returned an invalid payload');
                 }
 
-                encryptedContentMap[userId][deviceId] = encryptedPayload;
+                userMessages[deviceId] = encryptedPayload;
               } catch (error) {
                 const reason = error instanceof Error ? error.message : String(error);
 
-                throw new Error(
+                console.warn(
                   `Failed to encrypt to-device event for ${userId} / ${deviceId}: ${reason}`,
-                  { cause: error }
+                  error
                 );
               }
             })
           );
+
+          if (Object.keys(userMessages).length > 0) {
+            encryptedContentMap[userId] = userMessages;
+          }
         })
       );
 
       messages = encryptedContentMap;
+      sendEventType = MessageEvent.RoomMessageEncrypted;
     }
+
+    if (Object.keys(messages).length === 0) return;
 
     const resp = await this.ct.requestAuthJSON(
       putSendToDevice({
-        pathParams: { eventType, txnId: this.ct.getTxnId() },
+        pathParams: { eventType: sendEventType, txnId: this.ct.getTxnId() },
         body: { messages },
       })
     );
