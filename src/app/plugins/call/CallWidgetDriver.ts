@@ -79,6 +79,7 @@ import {
   UnstablePostLivekitGetTokenOK,
 } from '../msc4195-matrixrtc-livekit';
 import { autoDiscovery } from '../../cs-api';
+import { user } from 'neurone/lib/crypto/machine';
 
 export class CallWidgetDriver extends WidgetDriver {
   private allowedCapabilities: Set<Capability>;
@@ -311,12 +312,34 @@ export class CallWidgetDriver extends WidgetDriver {
     await parseMatrixResp(resp);
   }
 
+  private async encryptToUserDevice(
+    eventType: string,
+    userId: string,
+    deviceId: string,
+    payload: object
+  ): Promise<object> {
+    const userDevice = await this.ct.machine.userTracker.getDevice(userId, deviceId);
+
+    if (!userDevice) {
+      throw new Error(`CallWidgetDriver: Device not found: ${userId} / ${deviceId}`);
+    }
+
+    const toDeviceJSON = await userDevice.encryptToDeviceEvent(eventType, payload);
+    const encryptedPayload = JSON.parse(toDeviceJSON);
+
+    if (encryptedPayload == null || typeof encryptedPayload !== 'object') {
+      throw new Error('CallWidgetDriver: encryptToDeviceEvent returned an invalid payload');
+    }
+
+    return encryptedPayload;
+  }
+
   public async sendToDevice(
     eventType: string,
     encrypted: boolean,
     contentMap: { [userId: string]: { [deviceId: string]: object } }
   ): Promise<void> {
-    let messages = contentMap;
+    let toDeviceRequest: MatrixEndpointStruct;
 
     if (encrypted) {
       const users = Object.keys(contentMap);
@@ -326,46 +349,43 @@ export class CallWidgetDriver extends WidgetDriver {
 
       await Promise.allSettled(
         Object.entries(contentMap).map(async ([userId, userContentMap]) => {
-          encryptedContentMap[userId] = {};
+          const deviceIdToPayload: Record<string, object> = {};
 
-          await Promise.all(
+          await Promise.allSettled(
             Object.entries(userContentMap).map(async ([deviceId, payload]) => {
-              const userDevice = await this.ct.machine.userTracker.getDevice(userId, deviceId);
-
-              if (!userDevice) {
-                throw new Error(`Device not found: ${userId} / ${deviceId}`);
-              }
-
               try {
-                const encryptedPayload = userDevice.encryptToDeviceEvent(eventType, payload);
-
-                if (encryptedPayload == null || typeof encryptedPayload !== 'object') {
-                  throw new Error('Encryption returned an invalid payload');
-                }
-
-                encryptedContentMap[userId][deviceId] = encryptedPayload;
-              } catch (error) {
-                const reason = error instanceof Error ? error.message : String(error);
-
-                throw new Error(
-                  `Failed to encrypt to-device event for ${userId} / ${deviceId}: ${reason}`,
-                  { cause: error }
+                const encPayload = await this.encryptToUserDevice(
+                  eventType,
+                  userId,
+                  deviceId,
+                  payload
                 );
+                deviceIdToPayload[deviceId] = encPayload;
+              } catch (e) {
+                console.error('CallWidgetDriver: failed to encryptToUserDevice', e);
               }
             })
           );
+
+          if (Object.keys(deviceIdToPayload).length === 0) return;
+          encryptedContentMap[userId] = deviceIdToPayload;
         })
       );
 
-      messages = encryptedContentMap;
+      if (Object.keys(encryptedContentMap).length === 0) return;
+
+      toDeviceRequest = putSendToDevice({
+        pathParams: { eventType: MessageEvent.RoomMessageEncrypted, txnId: this.ct.getTxnId() },
+        body: { messages: encryptedContentMap },
+      });
+    } else {
+      toDeviceRequest = putSendToDevice({
+        pathParams: { eventType, txnId: this.ct.getTxnId() },
+        body: { messages: contentMap },
+      });
     }
 
-    const resp = await this.ct.requestAuthJSON(
-      putSendToDevice({
-        pathParams: { eventType, txnId: this.ct.getTxnId() },
-        body: { messages },
-      })
-    );
+    const resp = await this.ct.requestAuthJSON(toDeviceRequest);
 
     const [err] = await parseMatrixResp(resp);
 
