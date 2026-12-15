@@ -326,11 +326,11 @@ export class CallWidgetDriver extends WidgetDriver {
     const toDeviceJSON = await userDevice.encryptToDeviceEvent(eventType, payload);
     const encryptedPayload = JSON.parse(toDeviceJSON);
 
-    if (encryptedPayload == null || typeof encryptedPayload !== 'object') {
-      throw new Error('CallWidgetDriver: encryptToDeviceEvent returned an invalid payload');
+    if (typeof encryptedPayload === 'object' && encryptedPayload !== null) {
+      return encryptedPayload;
     }
 
-    return encryptedPayload;
+    throw new Error('CallWidgetDriver: encryptToDeviceEvent returned an invalid payload');
   }
 
   public async sendToDevice(
