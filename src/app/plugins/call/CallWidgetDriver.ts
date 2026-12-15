@@ -79,7 +79,6 @@ import {
   UnstablePostLivekitGetTokenOK,
 } from '../msc4195-matrixrtc-livekit';
 import { autoDiscovery } from '../../cs-api';
-import { user } from 'neurone/lib/crypto/machine';
 
 export class CallWidgetDriver extends WidgetDriver {
   private allowedCapabilities: Set<Capability>;
