@@ -24,7 +24,7 @@ export function AuthFooter() {
         target="_blank"
         rel="noreferrer"
       >
-        v5.0.2
+        v5.0.3
       </Text>
       <Text as="a" size="T300" href="https://twitter.com/cinnyapp" target="_blank" rel="noreferrer">
         Twitter

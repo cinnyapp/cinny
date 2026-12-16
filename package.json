@@ -1,6 +1,6 @@
 {
   "name": "cinny",
-  "version": "5.0.2",
+  "version": "5.0.3",
   "description": "Yet another matrix client",
   "main": "index.js",
   "type": "module",
