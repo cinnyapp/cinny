@@ -67,13 +67,16 @@ export function getAuthUploadRequest<D extends object, ED = MatrixErrorData>(
         return;
       }
 
+      const contentType: string =
+        'type' in body && typeof body.type === 'string' ? body.type : 'application/octet-stream';
+
       let url: URL;
 
       try {
         url = new URL(path, baseUrl);
         xhr.open(endpoint.method, url);
         xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
-        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.setRequestHeader('Content-Type', contentType);
       } catch (e) {
         reject(e);
       }
