@@ -446,6 +446,16 @@ export const useAutoMarkAsRead = (
   return autoMarkAsRead;
 };
 
+export const useMarkAsReadOnRoomVisible = (
+  newDividerVisible: boolean,
+  focused: boolean,
+  autoMarkAsRead: () => void
+) => {
+  useEffect(() => {
+    if (newDividerVisible && focused) autoMarkAsRead();
+  }, [newDividerVisible, focused, autoMarkAsRead]);
+};
+
 export const useMessageArrive = (timeline: TimelineView, onArrive: () => void) => {
   useObservableValueListener(
     timeline.batch,
