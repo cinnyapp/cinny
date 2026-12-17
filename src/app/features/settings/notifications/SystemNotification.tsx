@@ -14,6 +14,7 @@ import { PusherData } from 'neurone/lib/api/types';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SequenceCardStyle } from '../styles.css';
 import { SettingTile } from '../../../components/setting-tile';
+import { useClientConfig } from '../../../hooks/useClientConfig';
 import { useSetting } from '../../../state/hooks/settings';
 import { getNotificationState, usePermissionState } from '../../../hooks/usePermission';
 import { useEmailNotifications } from '../../../hooks/useEmailNotifications';
@@ -102,6 +103,9 @@ function EmailNotification() {
 }
 
 export function SystemNotification() {
+  const { features } = useClientConfig();
+  const showEmailNotification = features?.emailNotifications !== false;
+
   const notifPermission = usePermissionState('notifications', getNotificationState());
   const [showNotifications, setShowNotifications] = useSetting('showNotifications');
   const [isNotificationSounds, setIsNotificationSounds] = useSetting('isNotificationSounds');
@@ -159,14 +163,16 @@ export function SystemNotification() {
           after={<Switch value={isNotificationSounds} onChange={setIsNotificationSounds} />}
         />
       </SequenceCard>
-      <SequenceCard
-        className={SequenceCardStyle}
-        variant="SurfaceVariant"
-        direction="Column"
-        gap="400"
-      >
-        <EmailNotification />
-      </SequenceCard>
+      {showEmailNotification && (
+        <SequenceCard
+          className={SequenceCardStyle}
+          variant="SurfaceVariant"
+          direction="Column"
+          gap="400"
+        >
+          <EmailNotification />
+        </SequenceCard>
+      )}
     </Box>
   );
 }
