@@ -224,7 +224,7 @@ export function CreateSpaceForm({ defaultAccess, spaceId, onCreate }: CreateSpac
           >
             <SettingTile
               title="Knock to Join"
-              description="Anyone can send request to join this space."
+              description="Anyone can send a request to join this space."
               after={
                 <Switch variant="Primary" value={knock} onChange={setKnock} disabled={disabled} />
               }

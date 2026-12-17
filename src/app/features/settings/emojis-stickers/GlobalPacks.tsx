@@ -252,7 +252,7 @@ function GlobalPackSelector({
                     No Packs
                   </Text>
                   <Text size="T200" align="Center">
-                    Pack from rooms will appear here. You do not have any room with packs yet.
+                    Packs from rooms will appear here. You do not have any rooms with packs yet.
                   </Text>
                 </Box>
               </SequenceCard>

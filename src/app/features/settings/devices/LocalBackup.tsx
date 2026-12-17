@@ -271,7 +271,7 @@ function ImportKeysTile() {
     <>
       <SettingTile
         title="Import Messages Data"
-        description="Load password protected copy of encryption data from device to decrypt your messages."
+        description="Load a password-protected copy of encryption data from your device to decrypt your messages."
         after={
           <Box>
             {file ? (

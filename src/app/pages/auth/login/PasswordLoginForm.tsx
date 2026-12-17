@@ -270,7 +270,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
                 <FieldError message="Failed to login. Part of your request data is invalid." />
               )}
               {loginError === LoginError.RateLimited && (
-                <FieldError message="Failed to login. Your login request has been rate-limited by server, Please try after some time." />
+                <FieldError message="Failed to log in. Your login request has been rate-limited by the server. Please try again later." />
               )}
               {loginError === LoginError.Unknown && (
                 <FieldError message="Failed to login. Unknown reason." />

@@ -165,7 +165,7 @@ export function IgnoredUserList() {
       >
         <SettingTile
           title="Select User"
-          description="Prevent receiving messages or invites from user by adding their userId."
+          description="Prevent receiving messages or invites from a user by adding their user ID."
         >
           <Box direction="Column" gap="300">
             <IgnoreUserInput userList={ignoredUsers} />
