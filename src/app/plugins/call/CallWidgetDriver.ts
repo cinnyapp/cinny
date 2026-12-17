@@ -72,7 +72,11 @@ import {
 import { fulfilledPromiseSettledResult } from '../../utils/common';
 import { ensureEncryptionSession } from '../../hooks/useEnsureRoomEncryptionSession';
 import { unstablePutSendSticky } from '../msc4354-sticky-events';
-import { unstableGetTransports, UnstableGetTransportsOK } from '../msc4143-matrixrtc';
+import {
+  stableGetTransports,
+  unstableGetTransports,
+  UnstableGetTransportsOK,
+} from '../msc4143-matrixrtc';
 import {
   unstablePostLivekitDelegateDelayedLeave,
   unstablePostLivekitGetToken,
@@ -625,25 +629,37 @@ export class CallWidgetDriver extends WidgetDriver {
   }
 
   public async getRtcTransports(): Promise<IRtcTransportsResult> {
-    const resp = await this.ct.requestAuthJSON(unstableGetTransports({}));
-    const [err, result] = await parseMatrixResp<UnstableGetTransportsOK>(resp);
+    let result: UnstableGetTransportsOK | undefined;
+    try {
+      const resp = await this.ct.requestAuthJSON(stableGetTransports({}));
+      [, result] = await parseMatrixResp<UnstableGetTransportsOK>(resp);
+    } catch (e) {
+      console.error(e);
+    }
+
+    try {
+      const resp = await this.ct.requestAuthJSON(unstableGetTransports({}));
+      [, result] = await parseMatrixResp<UnstableGetTransportsOK>(resp);
+    } catch (e) {
+      console.error(e);
+    }
+
     if (result) {
       return {
         rtc_transports: result.rtc_transports ?? result.transports,
       };
     }
 
-    const userId = getMxIdServer(this.ct.session.userId);
-    if (!userId) throw err;
+    const servername = getMxIdServer(this.ct.session.userId);
+    if (!servername) throw new Error('CallWidgetDriver: failed to parse user servername');
 
-    const [, info] = await autoDiscovery(fetch, userId);
+    const [, info] = await autoDiscovery(fetch, servername);
     const rtcInfo = info?.['org.matrix.msc4143.rtc_foci'];
-    if (rtcInfo)
-      return {
-        rtc_transports: rtcInfo,
-      };
+    if (rtcInfo) {
+      return { rtc_transports: rtcInfo };
+    }
 
-    throw err;
+    throw new Error('CallWidgetDriver: failed to discover matrix RTC transports');
   }
 
   public async uploadFile(file: XMLHttpRequestBodyInit): Promise<{ contentUri: string }> {

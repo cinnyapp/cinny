@@ -28,3 +28,14 @@ export const unstableGetTransports: MatrixEndpoint<object> = () => {
     rateLimited: true,
   };
 };
+
+export const stableGetTransports: MatrixEndpoint<object> = () => {
+  const path = `/_matrix/client/v1/rtc/transports`;
+
+  return {
+    method: 'GET',
+    path,
+    requireAuthentication: true,
+    rateLimited: true,
+  };
+};
