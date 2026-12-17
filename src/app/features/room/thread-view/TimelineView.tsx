@@ -55,6 +55,7 @@ import {
   useFocusItem,
   useGetItemElement,
   useJumpHandlers,
+  useMarkAsReadOnRoomVisible,
   useMessageArrive,
   useMessageEditorOutOfViewFocus,
   useNewDividerVisiblity,
@@ -246,6 +247,8 @@ export function TimelineView({ timeline, threadInputRef, editor, eventId }: Time
       setTimeout(autoMarkAsRead, 100);
     }, [autoMarkAsRead])
   );
+
+  useMarkAsReadOnRoomVisible(newDividerVisible, focused, autoMarkAsRead);
 
   useObservableValueListener(atBottomObservable, autoMarkAsRead);
 
