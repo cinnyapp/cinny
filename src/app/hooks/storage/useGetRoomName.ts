@@ -47,7 +47,7 @@ export const useGetRoomName = (getRoomHeroes: GetRoomHeroesCallback): GetRoomNam
       });
 
       if (heroNames.length === 0) {
-        return 'Unnamed';
+        return 'Unknown';
       }
 
       if (heroNames.length === 1) {
