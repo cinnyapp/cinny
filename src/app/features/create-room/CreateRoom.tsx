@@ -279,7 +279,7 @@ export function CreateRoomForm({
               >
                 <SettingTile
                   title="Knock to Join"
-                  description="Anyone can send request to join this room."
+                  description="Anyone can send a request to join this room."
                   after={
                     <Switch
                       variant="Primary"

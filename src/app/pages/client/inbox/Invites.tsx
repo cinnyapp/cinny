@@ -219,7 +219,7 @@ function InviteCard({
             )}
             {leaveState.status === AsyncStatus.Error && (
               <Text size="T200" style={{ color: color.Critical.Main }}>
-                {leaveState.error instanceof Error ? leaveState.error.message : 'Unkonwn Error'}
+                {leaveState.error instanceof Error ? leaveState.error.message : 'Unknown Error'}
               </Text>
             )}
           </Box>
