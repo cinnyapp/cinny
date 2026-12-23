@@ -17,6 +17,7 @@ import { useRoom } from '../../../hooks/useRoom';
 import { fulfilledPromiseSettledResult } from '../../../utils/common';
 import { encryptFile } from '../../../utils/matrix';
 import { useClient } from '../../../hooks/useClient';
+import { useClientConfig } from '../../../hooks/useClientConfig';
 
 export const useUploadItemPicker = (
   dropAreaRef: RefObject<HTMLElement>,
@@ -24,10 +25,19 @@ export const useUploadItemPicker = (
 ) => {
   const ct = useClient();
   const roomId = useRoom();
+  const { features } = useClientConfig();
+  const allowedMimeTypes = features?.attachmentMimeTypes;
+  const canAttach = allowedMimeTypes?.length !== 0;
 
   const handleFiles = useCallback(
     async (files: File[]) => {
-      const safeFiles = files.map(safeFile);
+      // check the original type, safeFile replaces unknown types with a fallback
+      const allowedFiles = allowedMimeTypes
+        ? files.filter((f) => allowedMimeTypes.includes(f.type))
+        : files;
+      if (allowedFiles.length === 0) return;
+
+      const safeFiles = allowedFiles.map(safeFile);
       const uploadItems: UploadItem[] = [];
 
       if (ct.encryptedRooms.read.has(roomId)) {
@@ -56,16 +66,21 @@ export const useUploadItemPicker = (
       }
       onPick(uploadItems);
     },
-    [roomId, ct, onPick]
+    [roomId, ct, onPick, allowedMimeTypes]
   );
 
-  const pickFile = useFilePicker(handleFiles, true);
+  const openFilePicker = useFilePicker(handleFiles, true);
+  const pickFile = useCallback(
+    () => openFilePicker(allowedMimeTypes?.join(',') ?? '*'),
+    [openFilePicker, allowedMimeTypes]
+  );
   const handlePaste = useFilePasteHandler(handleFiles);
   const dropZoneVisible = useFileDropZone(dropAreaRef, handleFiles);
 
   return {
+    canAttach,
     pickFile,
     handlePaste,
-    dropZoneVisible,
+    dropZoneVisible: canAttach && dropZoneVisible,
   };
 };
