@@ -73,8 +73,10 @@ export const getImageMsgContent = async (
     msgtype: MsgType.Image,
     filename: file.name,
     body: file.name,
-    [MATRIX_SPOILER_PROPERTY_NAME]: metadata.markedAsSpoiler,
   };
+  if (metadata.markedAsSpoiler) {
+    content[MATRIX_SPOILER_PROPERTY_NAME] = true;
+  }
   if (imgEl) {
     const blurHash = encodeBlurHash(imgEl, 512, scaleYDimension(imgEl.width, 512, imgEl.height));
 
@@ -108,8 +110,10 @@ export const getVideoMsgContent = async (
     msgtype: MsgType.Video,
     filename: file.name,
     body: file.name,
-    [MATRIX_SPOILER_PROPERTY_NAME]: metadata.markedAsSpoiler,
   };
+  if (metadata.markedAsSpoiler) {
+    content[MATRIX_SPOILER_PROPERTY_NAME] = true;
+  }
   if (videoEl) {
     const [thumbError, thumbContent] = await to(
       generateThumbnailContent(
