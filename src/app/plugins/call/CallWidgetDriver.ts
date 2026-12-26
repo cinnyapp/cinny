@@ -663,7 +663,7 @@ export class CallWidgetDriver extends WidgetDriver {
   }
 
   public async uploadFile(file: XMLHttpRequestBodyInit): Promise<{ contentUri: string }> {
-    if (!(file instanceof Blob) || !(file instanceof FormData)) {
+    if (!(file instanceof Blob) && !(file instanceof FormData)) {
       throw new Error('Failed to upload file. Unsupported file type');
     }
 
