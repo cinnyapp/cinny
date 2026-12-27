@@ -1,6 +1,9 @@
-import { BrowserWindow, dialog, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, screen, shell } from 'electron';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { emitWarning } from 'node:process';
 import { isLoginCallback, isWebURL, navigation } from './navigation.js';
+import { readWindowState } from './window-state.js';
 
 const webPreferences = {
   sandbox: true,
@@ -67,6 +70,11 @@ function handleNavigation(window: BrowserWindow, appUrl: string) {
 }
 
 export function createMainWindow(url: string) {
+  const path = join(app.getPath('userData'), 'window-state.json');
+  const state = readWindowState(
+    path,
+    screen.getAllDisplays().map((display) => display.workArea)
+  );
   const { workArea } = screen.getPrimaryDisplay();
   const window = new BrowserWindow({
     title: 'Cinny',
@@ -76,6 +84,19 @@ export function createMainWindow(url: string) {
     webPreferences,
   });
 
+  if (state) {
+    const { maximized, ...bounds } = state;
+    window.setBounds(bounds);
+    if (maximized) window.maximize();
+  }
+  window.on('close', () => {
+    const next = { ...window.getNormalBounds(), maximized: window.isMaximized() };
+    try {
+      writeFileSync(path, JSON.stringify(next));
+    } catch (error) {
+      emitWarning(`Failed to save window state: ${error}`);
+    }
+  });
   handleNavigation(window, url);
   window.loadURL(url);
   window.show();
