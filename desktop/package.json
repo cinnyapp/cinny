@@ -1,0 +1,10 @@
+{
+  "name": "cinny-desktop",
+  "productName": "Cinny",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
+}
