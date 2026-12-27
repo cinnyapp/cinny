@@ -1,4 +1,6 @@
-import { BrowserWindow, screen } from 'electron';
+import { BrowserWindow, dialog, screen, shell } from 'electron';
+import { emitWarning } from 'node:process';
+import { isLoginCallback, isWebURL, navigation } from './navigation.js';
 
 const webPreferences = {
   sandbox: true,
@@ -6,6 +8,63 @@ const webPreferences = {
   nodeIntegration: false,
   webSecurity: true,
 };
+
+function guardAuthWindow(
+  child: BrowserWindow,
+  parent: BrowserWindow,
+  appUrl: string,
+  callback?: string
+) {
+  const guard = (event: Electron.Event<{ url: string; isMainFrame: boolean }>) => {
+    if (!event.isMainFrame) return;
+    if (!event.url.startsWith(appUrl) && isWebURL(new URL(event.url))) return;
+    event.preventDefault();
+    if (callback && isLoginCallback(event.url, callback)) {
+      parent.loadURL(event.url).catch(() => emitWarning('Failed to return to Cinny after sign-in'));
+      child.destroy();
+    }
+  };
+  child.webContents.on('will-navigate', guard);
+  child.webContents.on('will-redirect', guard);
+  child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+}
+
+function handleNavigation(window: BrowserWindow, appUrl: string) {
+  const contents = window.webContents;
+  const authOptions = { parent: window, modal: true, width: 600, height: 760, webPreferences };
+
+  contents.on('will-navigate', (event) => {
+    const action = navigation(event.url, appUrl, contents.getURL());
+    if (action === 'internal') return;
+    event.preventDefault();
+    if (action === 'external') shell.openExternal(event.url).catch(emitWarning);
+    if (typeof action === 'object') {
+      const child = new BrowserWindow(authOptions);
+      guardAuthWindow(child, window, appUrl, action.callback);
+      child.loadURL(event.url).catch(() => {
+        if (child.isDestroyed()) return;
+        child.destroy();
+        dialog.showMessageBox(window, {
+          type: 'error',
+          message: 'Unable to load the sign-in page. Check your connection and try again.',
+        });
+      });
+    }
+  });
+  contents.on('will-redirect', (event) => {
+    if (event.isMainFrame && !event.url.startsWith(appUrl)) event.preventDefault();
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    const action = navigation(url, appUrl, contents.getURL());
+    if (action === 'verify') {
+      return { action: 'allow', overrideBrowserWindowOptions: authOptions };
+    }
+    if (action === 'internal') window.loadURL(url);
+    if (action === 'external') shell.openExternal(url).catch(emitWarning);
+    return { action: 'deny' };
+  });
+  contents.on('did-create-window', (child) => guardAuthWindow(child, window, appUrl));
+}
 
 export function createMainWindow(url: string) {
   const { workArea } = screen.getPrimaryDisplay();
@@ -17,10 +76,7 @@ export function createMainWindow(url: string) {
     webPreferences,
   });
 
-  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  window.webContents.on('will-navigate', (event) => {
-    if (!event.url.startsWith(url)) event.preventDefault();
-  });
+  handleNavigation(window, url);
   window.loadURL(url);
   window.show();
   return window;
