@@ -1,3 +1,8 @@
+export function isAppFrame(appUrl: string, url: string | undefined, main: boolean) {
+  if (!url?.startsWith(appUrl)) return false;
+  return main || url.split(/[?#]/)[0] === `${appUrl}public/element-call/index.html`;
+}
+
 export function isWebURL(url: URL) {
   return (url.protocol === 'https:' || url.protocol === 'http:') && !url.username && !url.password;
 }

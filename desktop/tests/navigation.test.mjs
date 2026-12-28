@@ -1,9 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { navigation, isLoginCallback } from '../dist/navigation.js';
+import { navigation, isLoginCallback, isAppFrame } from '../dist/navigation.js';
 import { APP_URL } from '../dist/protocol.js';
 
 const login = `${APP_URL}login/example.org`;
+
+test('restricts permissions to Cinny and its bundled call frame', () => {
+  const widget = 'public/element-call/index.html';
+  assert.equal(isAppFrame(APP_URL, undefined, true), false);
+  assert.equal(isAppFrame(APP_URL, 'https://example.org/', true), false);
+  assert.equal(isAppFrame(APP_URL, `in.cinny.desktop://app.invalid/${widget}`, false), false);
+  assert.equal(isAppFrame(APP_URL, `${APP_URL}${widget}.other`, false), false);
+  assert.equal(isAppFrame(APP_URL, login, false), false);
+  assert.equal(isAppFrame(APP_URL, login, true), true);
+  assert.equal(isAppFrame(APP_URL, `${APP_URL}${widget}?widgetId=call-embed`, false), true);
+});
 
 const sso = (callback) =>
   `https://id.example.org/_matrix/client/v3/login/sso/redirect/provider?redirectUrl=${encodeURIComponent(

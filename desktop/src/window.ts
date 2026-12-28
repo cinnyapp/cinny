@@ -3,6 +3,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emitWarning } from 'node:process';
 import { isLoginCallback, isWebURL, navigation } from './navigation.js';
+import { configurePermissions } from './permissions.js';
 import { readWindowState } from './window-state.js';
 
 const webPreferences = {
@@ -98,6 +99,7 @@ export function createMainWindow(url: string) {
     }
   });
   handleNavigation(window, url);
+  configurePermissions(window, url);
   window.loadURL(url);
   window.show();
   return window;
