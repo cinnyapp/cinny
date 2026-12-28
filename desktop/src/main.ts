@@ -1,9 +1,11 @@
-import { app, type BrowserWindow, dialog, net, protocol } from 'electron';
+import { app, type BrowserWindow, dialog, Menu, net, protocol, Tray } from 'electron';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { emitWarning } from 'node:process';
+import { readPreferences } from './preferences.js';
 import { APP_ID, APP_URL, createProtocolHandler } from './protocol.js';
+import { createTray } from './tray.js';
 import { createMainWindow } from './window.js';
 import { createWindowLifecycle } from './window-lifecycle.js';
 
@@ -71,8 +73,15 @@ function start() {
   }
 
   const main = createWindowLifecycle(() => createMainWindow(devUrl || APP_URL));
+  const tray = createTray({ app, Menu, Tray }, main);
   const window = main.show();
   window?.once('ready-to-show', () => startUpdater(window).catch(emitWarning));
+
+  try {
+    tray.setEnabled(readPreferences(app.getPath('userData')).trayEnabled);
+  } catch (error) {
+    emitWarning(`Could not initialize the system tray: ${error}`);
+  }
 
   app.on('activate', main.show);
   app.on('second-instance', main.show);

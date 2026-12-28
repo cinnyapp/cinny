@@ -38,6 +38,7 @@ export default {
     { from: '..', filter: ['LICENSE'] },
   ],
   win: {
+    extraResources: ['build/icon.ico'],
     target: [
       { target: 'nsis', arch: ['x64', 'arm64'] },
       ...(key ? [] : [{ target: 'msi', arch: ['x64'] }]),
@@ -45,6 +46,7 @@ export default {
   },
   nsis: { buildUniversalInstaller: false },
   mac: {
+    extraResources: ['build/trayTemplate.png', 'build/trayTemplate@2x.png'],
     category: 'public.app-category.social-networking',
     target: [
       { target: 'dmg', arch: ['universal'] },
@@ -56,6 +58,7 @@ export default {
     },
   },
   linux: {
+    extraResources: ['build/icon.png'],
     category: 'Network;InstantMessaging',
     maintainer: author,
     executableName: 'cinny',
