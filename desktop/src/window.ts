@@ -101,6 +101,5 @@ export function createMainWindow(url: string) {
   handleNavigation(window, url);
   configurePermissions(window, url);
   window.loadURL(url);
-  window.show();
   return window;
 }

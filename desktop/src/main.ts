@@ -1,10 +1,11 @@
-import { app, BrowserWindow, dialog, net, protocol } from 'electron';
+import { app, type BrowserWindow, dialog, net, protocol } from 'electron';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { emitWarning } from 'node:process';
 import { APP_ID, APP_URL, createProtocolHandler } from './protocol.js';
 import { createMainWindow } from './window.js';
+import { createWindowLifecycle } from './window-lifecycle.js';
 
 const devUrl = !app.isPackaged && process.env.CINNY_DEV_URL;
 
@@ -60,7 +61,7 @@ async function startUpdater(window: BrowserWindow) {
   );
 }
 
-app.whenReady().then(() => {
+function start() {
   if (!devUrl) {
     const root = join(app.getAppPath(), app.isPackaged ? 'renderer' : '../dist');
     protocol.handle(
@@ -69,15 +70,20 @@ app.whenReady().then(() => {
     );
   }
 
-  const url = devUrl || APP_URL;
-  const window = createMainWindow(url);
-  window.once('ready-to-show', () => startUpdater(window).catch(emitWarning));
+  const main = createWindowLifecycle(() => createMainWindow(devUrl || APP_URL));
+  const window = main.show();
+  window?.once('ready-to-show', () => startUpdater(window).catch(emitWarning));
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createMainWindow(url);
+  app.on('activate', main.show);
+  app.on('second-instance', main.show);
+  app.on('before-quit', main.beginQuit);
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
   });
-});
+}
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+if (app.requestSingleInstanceLock()) {
+  app.whenReady().then(start);
+} else {
+  app.quit();
+}

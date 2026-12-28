@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -6,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import process from 'node:process';
 import { test } from 'node:test';
+import { promisify } from 'node:util';
 import electron from 'electron';
 import { _electron as automation } from 'playwright-core';
 import { APP_URL } from '../dist/protocol.js';
@@ -104,11 +106,11 @@ function homeserver(req, res) {
   return send({ errcode: 'M_NOT_FOUND' }, 404);
 }
 
-function launch(profile) {
+function launchOptions(profile) {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   delete env.CINNY_DEV_URL;
-  return automation.launch({
+  return {
     executablePath: executable || electron,
     chromiumSandbox: true,
     env,
@@ -119,7 +121,11 @@ function launch(profile) {
       '--use-fake-device-for-media-stream',
       '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
     ],
-  });
+  };
+}
+
+function launch(profile) {
+  return automation.launch(launchOptions(profile));
 }
 
 async function mockMediaDialogs(app, allow) {
@@ -274,6 +280,48 @@ async function checkCall(app, page, base) {
   assert.equal(await frame.evaluate(capture, 'screen'), 'AbortError');
   assert.deepEqual(await app.evaluate(() => globalThis.prompts), ['Test window']);
 }
+
+test('relaunch and activation restore the original Cinny window', { timeout: 45000 }, async (t) => {
+  const profile = mkdtempSync(join(tmpdir(), 'cinny-relaunch-'));
+  const app = await launch(profile);
+  t.after(async () => {
+    await app.close();
+    rmSync(profile, { recursive: true, maxRetries: 3 });
+  });
+  const page = await app.firstWindow();
+  await page.waitForURL(`${APP_URL}login/*`);
+  assert.equal(await app.evaluate(({ app: main }) => main.hasSingleInstanceLock()), true);
+  const { id, bounds } = await app.evaluate(async ({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    const normalBounds = window.getNormalBounds();
+    window.maximize();
+    await new Promise((resolve) => {
+      window.once('minimize', () => resolve());
+      window.minimize();
+    });
+    return { id: window.id, bounds: normalBounds };
+  });
+  const { executablePath, args, env } = launchOptions(profile);
+  await promisify(execFile)(executablePath, args, { env, timeout: 15000 });
+  await page.waitForFunction(() => !document.hidden);
+  await app.evaluate(({ app: main, BrowserWindow }, windowId) => {
+    BrowserWindow.fromId(windowId).hide();
+    main.emit('activate');
+  }, id);
+  await page.waitForFunction(() => !document.hidden);
+  assert.deepEqual(
+    await app.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().map((window) => ({
+        id: window.id,
+        visible: window.isVisible(),
+        minimized: window.isMinimized(),
+        maximized: window.isMaximized(),
+        bounds: window.getNormalBounds(),
+      }))
+    ),
+    [{ id, visible: true, minimized: false, maximized: true, bounds }]
+  );
+});
 
 test(
   'Cinny handles authentication, session recovery and call permissions in Electron',
