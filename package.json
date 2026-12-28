@@ -13,6 +13,7 @@
     "desktop:build": "npm run build && tsc -p desktop",
     "desktop:preview": "tsc -p desktop && node desktop/scripts/dev.mjs --preview",
     "desktop:test": "tsc -p desktop && node --test desktop/tests/*.test.mjs",
+    "desktop:test:integration": "tsc -p desktop && node --test desktop/tests/integration.mjs",
     "desktop:typecheck": "tsc -p desktop --noEmit",
     "build": "vite build",
     "preview": "vite preview",
