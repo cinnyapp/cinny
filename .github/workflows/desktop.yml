@@ -1,0 +1,184 @@
+name: Desktop
+
+on:
+  pull_request:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Check release version and prepare update public key
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          UPDATE_KEY: ${{ vars.CINNY_UPDATE_PUBLIC_KEY }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == release ]]; then
+            test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
+            test -n "$UPDATE_KEY"
+            printf '%s\n' "$UPDATE_KEY" > desktop/update.pub
+          else
+            openssl genpkey -algorithm ED25519 | openssl pkey -pubout > desktop/update.pub
+          fi
+      - run: npm ci
+      - run: npm ci --prefix desktop
+      - run: npm run desktop:lint
+      - run: npm run desktop:typecheck
+      - run: npm run desktop:test
+      - run: npm run desktop:build
+        env:
+          NODE_OPTIONS: --max_old_space_size=4096
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-build
+          path: |
+            dist
+            desktop/dist
+            desktop/update.pub
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  package:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --prefix desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: desktop-build
+      - name: Build installers
+        shell: bash
+        env:
+          CSC_LINK: ${{ github.event_name == 'release' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
+          CSC_KEY_PASSWORD: ${{ github.event_name == 'release' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_KEY_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD) || '' }}
+          APPLE_ID: ${{ github.event_name == 'release' && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ github.event_name == 'release' && runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ github.event_name == 'release' && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+        run: |
+          flags=()
+          if [[ "$GITHUB_EVENT_NAME" == release && "$RUNNER_OS" != Linux ]]; then
+            test -n "$CSC_LINK"
+            flags+=(--config.forceCodeSigning=true)
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || exit 1
+            fi
+          else
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+          fi
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            npm --prefix desktop run package -- --win msi --x64 --config.directories.output=managed "${flags[@]}"
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            npm --prefix desktop run package -- --linux deb --x64 --config.directories.output=managed
+          fi
+          export CINNY_UPDATE_PUBLIC_KEY=desktop/update.pub
+          npm --prefix desktop run package -- "${flags[@]}"
+          if [[ "$RUNNER_OS" != macOS ]]; then
+            cp desktop/managed/Cinny-* desktop/release/
+          fi
+      - name: Verify Authenticode signatures
+        if: github.event_name == 'release' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Get-ChildItem desktop/release/*.exe, desktop/release/*.msi | ForEach-Object {
+            if ((Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid') { throw "Invalid signature on $_" }
+          }
+      - name: Verify macOS signing and notarization
+        if: github.event_name == 'release' && runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict desktop/release/mac-universal/Cinny.app
+          xcrun stapler validate desktop/release/mac-universal/Cinny.app
+      - name: Test packaged app with local Matrix server
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:CINNY_DESKTOP_EXECUTABLE = (Resolve-Path desktop/release/win-unpacked/Cinny.exe).Path
+          node --test desktop/tests/integration.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: packages-${{ runner.os }}
+          path: |
+            desktop/release/Cinny-*.*
+            desktop/release/latest*.yml
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+  verify:
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --prefix desktop --ignore-scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: packages-*
+          merge-multiple: true
+          path: artifacts
+      - name: Validate packages and sign release metadata
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          CINNY_UPDATE_PUBLIC_KEY: ${{ vars.CINNY_UPDATE_PUBLIC_KEY }}
+          CINNY_UPDATE_PRIVATE_KEY: ${{ github.event_name == 'release' && secrets.CINNY_UPDATE_PRIVATE_KEY || '' }}
+        run: node desktop/scripts/release.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'release'
+        with:
+          name: desktop-release
+          path: artifacts
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  publish:
+    if: github.event_name == 'release'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: desktop-release
+          path: artifacts
+      - name: Attach desktop packages and then update channels
+        working-directory: artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          sha256sum --check desktop-SHA256SUMS
+          gh release upload "$RELEASE_TAG" Cinny-* desktop-SHA256SUMS *.sig
+          gh release upload "$RELEASE_TAG" latest*.yml

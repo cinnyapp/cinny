@@ -26,6 +26,9 @@ release. The `dev` branch is continuously deployed at [dev.cinny.in]
 but keep in mind that it could have things broken.
 
 You can also download our desktop app from the [cinny-desktop repository].
+To build the Electron version from this repository, see the
+[desktop development guide](HACKING.md#desktop). It uses the same frontend
+and configuration as the web app.
 
 [app.cinny.in]: https://app.cinny.in
 [dev.cinny.in]: https://dev.cinny.in
