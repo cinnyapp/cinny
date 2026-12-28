@@ -4,8 +4,12 @@
   "private": true,
   "type": "module",
   "main": "dist/main.js",
+  "scripts": {
+    "package": "electron-builder --config builder.js --publish never"
+  },
   "devDependencies": {
     "electron": "45.8.2",
+    "electron-builder": "26.18.0",
     "playwright-core": "1.66.1"
   }
 }
