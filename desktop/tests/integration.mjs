@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -306,7 +306,7 @@ async function checkCall(app, page, base) {
   assert.deepEqual(await app.evaluate(() => globalThis.prompts), ['Test window']);
 }
 
-async function checkDesktopPreferences(page) {
+async function checkDesktopPreferences(page, profile) {
   await page.getByRole('button', { name: /^a$/i }).click();
   await page.getByText('User Settings', { exact: true }).click();
   const tray = page.getByLabel('Enable System Tray');
@@ -316,7 +316,17 @@ async function checkDesktopPreferences(page) {
   assert.equal(await tray.isChecked(), false);
   assert.ok(await minimize.isDisabled());
   assert.ok(await close.isDisabled());
+  const blocked = join(profile, 'preferences.json.tmp');
+  mkdirSync(blocked);
   await tray.click();
+  const error = page.getByText('Could not save desktop settings. Please try again.');
+  await error.waitFor();
+  assert.equal(await tray.isChecked(), false);
+  assert.ok(await minimize.isDisabled());
+  assert.ok(await close.isDisabled());
+  rmdirSync(blocked);
+  await tray.click();
+  await error.waitFor({ state: 'hidden' });
   await minimize.click();
   await close.click();
   await tray.click();
@@ -329,13 +339,25 @@ async function checkDesktopPreferences(page) {
   await minimize.click();
 }
 
-async function checkInviteNotification(app, page, sync) {
+async function closeToTray(app) {
+  const hidden = await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows()[0];
+    main.close();
+    return !main.isVisible();
+  });
+  assert.ok(hidden);
+}
+
+async function checkTrayNotifications(app, page, sync) {
+  const session = await page.context().newCDPSession(page);
+  await session.send('Emulation.setFocusEmulationEnabled', { enabled: false });
   await page.evaluate(() => {
+    window.notifications = {};
     window.Notification = class {
       static permission = 'granted';
 
-      constructor() {
-        window.notification = this;
+      constructor(title) {
+        window.notifications[title] = this;
       }
 
       close() {
@@ -343,12 +365,7 @@ async function checkInviteNotification(app, page, sync) {
       }
     };
   });
-  const hidden = await app.evaluate(({ BrowserWindow }) => {
-    const main = BrowserWindow.getAllWindows()[0];
-    main.close();
-    return !main.isVisible();
-  });
-  assert.ok(hidden);
+  await closeToTray(app);
   const create = {
     type: 'm.room.create',
     sender: '@alice:test.invalid',
@@ -364,15 +381,32 @@ async function checkInviteNotification(app, page, sync) {
   await sync.fulfill({
     json: {
       next_batch: 'third',
-      rooms: { invite: { '!invite:test.invalid': { invite_state: { events: [create, invite] } } } },
+      rooms: {
+        invite: { '!invite:test.invalid': { invite_state: { events: [create, invite] } } },
+        join: {
+          '!call:test.invalid': {
+            ...callRoom(),
+            unread_notifications: { notification_count: 1, highlight_count: 0 },
+          },
+        },
+      },
     },
   });
-  await page.waitForFunction(() => window.notification?.onclick, null, { polling: 100 });
-  await page.evaluate(() => window.notification.onclick());
-  await page.waitForURL(`${APP_URL}inbox/invites/`);
-  assert.ok(
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())
+  await page.waitForFunction(
+    () => window.notifications.Invitation?.onclick && window.notifications['New message']?.onclick,
+    null,
+    { polling: 100 }
   );
+  const visible = () =>
+    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible());
+  await page.evaluate(() => window.notifications.Invitation.onclick());
+  await page.waitForURL(`${APP_URL}inbox/invites/`);
+  assert.ok(await visible());
+  await closeToTray(app);
+  await page.evaluate(() => window.notifications['New message'].onclick());
+  await page.waitForURL(`${APP_URL}inbox/notifications/`);
+  assert.ok(await visible());
+  await session.detach();
 }
 
 test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, async (t) => {
@@ -476,7 +510,7 @@ test(
       page.getByRole('button', { name: 'Retry' }).click(),
     ]);
     await checkMedia(page, media, 'alice');
-    await checkDesktopPreferences(page);
+    await checkDesktopPreferences(page, profile);
 
     await page.goto(login);
     const syncRequest = Promise.withResolvers();
@@ -490,7 +524,7 @@ test(
     await page.getByText('Welcome to Cinny').waitFor();
     await checkMedia(page, media, 'bob');
     assert.equal(app.windows().length, 1);
-    await checkInviteNotification(app, page, await syncRequest.promise);
+    await checkTrayNotifications(app, page, await syncRequest.promise);
 
     const bounds = await app.evaluate(({ BrowserWindow }) => {
       const main = BrowserWindow.getAllWindows()[0];
