@@ -22,6 +22,7 @@ import './index.css';
 import { trimTrailingSlash } from './app/utils/common';
 import App from './app/pages/App';
 import { DesktopWindow } from './app/components/desktop-window/DesktopWindow';
+import { DarkTheme, LightTheme } from './app/hooks/useTheme';
 
 // import i18n (needs to be bundled ;))
 import './app/i18n';
@@ -32,6 +33,11 @@ document.documentElement.classList.add(
   varsClass,
   ...ContainerColor({ variant: 'Background' }).split(' ')
 );
+
+if (window.cinnyDesktop) {
+  const theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? DarkTheme : LightTheme;
+  document.documentElement.classList.add(...theme.classNames);
+}
 
 // Register Service Worker
 if ('serviceWorker' in navigator) {

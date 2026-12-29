@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, type Rectangle, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, nativeTheme, type Rectangle, screen, shell } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emitWarning, platform } from 'node:process';
@@ -91,10 +91,17 @@ export function createMainWindow(url: string) {
     screen.getAllDisplays().map((display) => display.workArea)
   );
   const { workArea } = screen.getPrimaryDisplay();
+  const dark = nativeTheme.shouldUseDarkColors;
+  const backgroundColor = dark ? '#1a1a1a' : '#f2f2f2';
   const window = new BrowserWindow({
     title: 'Cinny',
     titleBarStyle: 'hidden',
-    titleBarOverlay: { height: 32 },
+    backgroundColor,
+    titleBarOverlay: {
+      height: 32,
+      color: backgroundColor,
+      symbolColor: dark ? '#f2f2f2' : '#000000',
+    },
     show: false,
     width: Math.min(1200, workArea.width),
     height: Math.min(800, workArea.height),

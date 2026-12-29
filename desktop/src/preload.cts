@@ -6,6 +6,7 @@ if (process.isMainFrame) {
     getPreferences: () => ipcRenderer.invoke('desktop:getPreferences'),
     setPreferences: (preferences) => ipcRenderer.invoke('desktop:setPreferences', preferences),
     showWindow: () => ipcRenderer.invoke('desktop:showWindow'),
+    setTitleBarColors: (colors) => ipcRenderer.invoke('desktop:setTitleBarColors', colors),
   };
   contextBridge.exposeInMainWorld('cinnyDesktop', desktop);
 }

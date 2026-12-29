@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { platform } from 'node:process';
 import { test } from 'node:test';
 import { registerDesktopBridge } from '../dist/bridge.js';
 import { readPreferences, writePreferences } from '../dist/preferences.js';
@@ -18,7 +19,12 @@ function setup(t, { saved, setPreferences = t.mock.fn() } = {}) {
   const senderFrame = { url: `${APP_URL}home/` };
   const sender = { mainFrame: senderFrame };
   const event = { sender, senderFrame };
-  const main = { window: { webContents: sender }, show: t.mock.fn() };
+  const window = {
+    webContents: sender,
+    setBackgroundColor: t.mock.fn(),
+    setTitleBarOverlay: t.mock.fn(),
+  };
+  const main = { window, show: t.mock.fn() };
   const tray = { setPreferences };
   if (saved) writePreferences(dir, saved);
   registerDesktopBridge(ipc, main, tray, APP_URL, dir);
@@ -47,6 +53,30 @@ test('invalid settings never reach the tray or replace preferences', (t) => {
   );
   assert.equal(tray.setPreferences.mock.callCount(), 0);
   assert.deepEqual(readPreferences(dir), enabled);
+});
+
+test('rejects malformed title bar colors before changing the window', (t) => {
+  const { handlers, event, main } = setup(t);
+  const set = handlers.get('desktop:setTitleBarColors');
+  const valid = '#1a1916';
+  [null, {}, 1, ['#ffffff'], '#fff', '#00000000', '#11223g', 'red'].forEach((value) => {
+    assert.throws(() => set(event, { background: value, foreground: valid }), /color/i);
+    assert.throws(() => set(event, { background: valid, foreground: value }), /color/i);
+  });
+  assert.throws(() => set(event, null), /color/i);
+  assert.equal(main.window.setBackgroundColor.mock.callCount(), 0);
+  assert.equal(main.window.setTitleBarOverlay.mock.callCount(), 0);
+});
+
+test('applies only the native title bar colors and leaves macOS controls alone', (t) => {
+  const { handlers, event, main } = setup(t);
+  const background = '#1a1916';
+  const foreground = '#FFFBDE';
+  handlers.get('desktop:setTitleBarColors')(event, { background, foreground, height: 90 });
+  assert.deepEqual(main.window.setBackgroundColor.mock.calls[0].arguments, [background]);
+  const { calls } = main.window.setTitleBarOverlay.mock;
+  if (platform === 'darwin') assert.equal(calls.length, 0);
+  else assert.deepEqual(calls[0].arguments, [{ color: background, symbolColor: foreground }]);
 });
 
 test('keeps the previous settings if the tray or file write fails', (t) => {

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, rmSync } from 'node:fs';
@@ -339,6 +340,35 @@ async function checkDesktopPreferences(page, profile) {
   await minimize.click();
 }
 
+async function checkTitleBarBackground(app, page, expected) {
+  await page.waitForFunction((rgb) => {
+    const bar = document.querySelector('#root > header');
+    return bar && getComputedStyle(bar).backgroundColor === rgb;
+  }, `rgb(${Buffer.from(expected.slice(1), 'hex').join(', ')})`);
+  const background = await app.evaluate(({ BrowserWindow }) =>
+    BrowserWindow.getAllWindows()[0].getBackgroundColor()
+  );
+  assert.equal(background.toLowerCase(), expected);
+}
+
+async function checkThemeChanges(app, page) {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await checkTitleBarBackground(app, page, '#1a1a1a');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await checkTitleBarBackground(app, page, '#f2f2f2');
+  await page
+    .getByText('System Theme', { exact: true })
+    .locator('../..')
+    .getByRole('switch')
+    .click();
+  await page.getByRole('button', { name: 'Light', exact: true }).click();
+  await page.getByText('Silver', { exact: true }).click();
+  await checkTitleBarBackground(app, page, '#dedede');
+  await page.getByRole('button', { name: 'Silver', exact: true }).click();
+  await page.getByText('Butter', { exact: true }).click();
+  await checkTitleBarBackground(app, page, '#1a1916');
+}
+
 async function closeToTray(app) {
   const hidden = await app.evaluate(({ BrowserWindow }) => {
     const main = BrowserWindow.getAllWindows()[0];
@@ -549,8 +579,10 @@ test(
     await checkMedia(page, media, 'alice');
     await checkTitleBar(page);
     await checkDesktopPreferences(page, profile);
+    await checkThemeChanges(app, page);
 
     await page.goto(login);
+    await checkTitleBarBackground(app, page, '#f2f2f2');
     const syncRequest = Promise.withResolvers();
     await page.route(
       (url) => url.pathname.endsWith('/sync') && url.searchParams.get('since') === 'second',
@@ -561,6 +593,7 @@ test(
     await page.waitForURL(`${APP_URL}home/`);
     await page.getByText('Welcome to Cinny').waitFor();
     await checkMedia(page, media, 'bob');
+    await checkTitleBarBackground(app, page, '#f2f2f2');
     assert.equal(app.windows().length, 1);
     await checkTrayNotifications(app, page, await syncRequest.promise);
 
@@ -611,6 +644,7 @@ test(
     assert.equal(new URL(sync.url()).searchParams.get('since'), 'second');
     await restored.getByText('Welcome to Cinny').waitFor();
     await checkMedia(restored, media, 'alice');
+    await checkTitleBarBackground(app, restored, '#1a1916');
     await checkCall(app, restored, base);
   }
 );
