@@ -420,6 +420,18 @@ test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, 
   const page = await app.firstWindow();
   await page.waitForURL(`${APP_URL}login/*`);
   assert.equal(await app.evaluate(({ app: main }) => main.hasSingleInstanceLock()), true);
+  assert.ok(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.length));
+  if (process.platform !== 'darwin') {
+    const menuVisible = () =>
+      app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMenuBarVisible());
+    assert.equal(await menuVisible(), false);
+    await app.evaluate(({ BrowserWindow }) => {
+      const { webContents } = BrowserWindow.getAllWindows()[0];
+      webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Alt' });
+      webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Alt' });
+    });
+    assert.equal(await menuVisible(), false);
+  }
   const { id, bounds } = await app.evaluate(async ({ BrowserWindow }) => {
     const window = BrowserWindow.getAllWindows()[0];
     const normalBounds = window.getNormalBounds();

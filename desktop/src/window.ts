@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, screen, shell } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { emitWarning } from 'node:process';
+import { emitWarning, platform } from 'node:process';
 import { isLoginCallback, isWebURL, navigation } from './navigation.js';
 import { configurePermissions } from './permissions.js';
 import { readWindowState } from './window-state.js';
@@ -84,6 +84,8 @@ export function createMainWindow(url: string) {
     height: Math.min(800, workArea.height),
     webPreferences: { ...webPreferences, preload: join(app.getAppPath(), 'dist', 'preload.cjs') },
   });
+
+  if (platform !== 'darwin') window.setMenuBarVisibility(false);
 
   if (state) {
     const { maximized, ...bounds } = state;
