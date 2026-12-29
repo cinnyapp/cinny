@@ -20,27 +20,6 @@ For a local smoke test, run `npm run desktop:package -- --dir` to skip installer
 
 Without that variable, the same test runs the Electron preview after `npm run desktop:build`. Use `npm run desktop` for development with Vite.
 
-## System tray
-
-Open **User Settings → General → Desktop** in Electron. All three switches are off by default. Changes take effect immediately and apply to every account in the desktop profile.
-
-- **Enable System Tray** adds the Cinny icon to the system tray or macOS menu bar.
-- **Minimize to Tray** hides the window when you minimize it.
-- **Close to Tray** keeps Cinny running when you close the window. Choose **Quit Cinny** from the tray menu to exit.
-
-Turning off the tray restores normal minimize and close behavior. Cinny remembers both choices for the next time you enable it. The web app omits these controls.
-
-### Checking the packaged app
-
-The integration tests simulate notifications. Check the native icon, menu and notifications on Windows, macOS and a Linux desktop with tray support.
-
-1. Enable the tray and confirm a single icon appears. Select **Hide Cinny**, then **Show Cinny**. Check that the same window returns.
-2. Enable **Minimize to Tray** and minimize the window. Launch Cinny again and check that the existing window returns.
-3. Enable **Close to Tray** and close the window. With notifications allowed, click a message notification and check that Cinny opens the notifications inbox. Repeat with an invitation and check the invites inbox.
-4. Disable the tray. Confirm the icon disappears and both dependent switches retain their values. Re-enable it, choose **Quit Cinny** and confirm the process exits. Relaunch and check the saved settings.
-
-If the icon is unavailable, launch Cinny again to reopen the window and turn off the tray.
-
 ## Automatic updates
 
 The default build omits the updater. Use it for package managers, including MSI and DEB distributions. Development builds never check for updates.

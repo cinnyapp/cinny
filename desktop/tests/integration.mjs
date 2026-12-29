@@ -352,7 +352,7 @@ async function checkDesktopPreferences(page, profile) {
   await minimize.click();
 }
 
-async function checkTitleBarBackground(app, page, expected) {
+async function checkTitleBarBackground(app, page, expected, native = expected) {
   await page.waitForFunction((rgb) => {
     const bar = document.querySelector('#root > header');
     return bar && getComputedStyle(bar).backgroundColor === rgb;
@@ -360,7 +360,7 @@ async function checkTitleBarBackground(app, page, expected) {
   const background = await app.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()[0].getBackgroundColor()
   );
-  assert.equal(background.toLowerCase(), expected);
+  assert.equal(background.toLowerCase(), native);
 }
 
 async function checkThemeChanges(app, page) {
@@ -378,6 +378,16 @@ async function checkThemeChanges(app, page) {
   await checkTitleBarBackground(app, page, '#dedede');
   await page.getByRole('button', { name: 'Silver', exact: true }).click();
   await page.getByText('Butter', { exact: true }).click();
+  await checkTitleBarBackground(app, page, '#1a1916');
+  const monochrome = page
+    .getByText('Monochrome Mode', { exact: true })
+    .locator('../..')
+    .getByRole('switch');
+  await monochrome.click();
+  await page.waitForFunction(() => document.documentElement.style.filter === 'grayscale(1)');
+  await checkTitleBarBackground(app, page, '#1a1916', '#191919');
+  await monochrome.click();
+  await page.waitForFunction(() => !document.documentElement.style.filter);
   await checkTitleBarBackground(app, page, '#1a1916');
 }
 
@@ -460,11 +470,15 @@ async function checkTitleBar(page) {
     const area = overlay.getTitlebarAreaRect();
     const bounds = element.getBoundingClientRect();
     const title = element.firstElementChild.getBoundingClientRect();
+    const style = getComputedStyle(element);
+    const dividerWidth = parseFloat(style.borderBottomWidth);
     return {
       controls: overlay.visible,
-      draggable: getComputedStyle(element).getPropertyValue('app-region'),
+      draggable: style.getPropertyValue('app-region'),
       fits: title.left >= area.left - 0.01 && title.right <= area.right + 0.01,
-      dividerTop: bounds.bottom - parseFloat(getComputedStyle(element).borderBottomWidth),
+      fullWidth: bounds.left === 0 && Math.abs(bounds.right - window.visualViewport.width) < 0.01,
+      dividerWidth,
+      dividerTop: bounds.bottom - dividerWidth,
       controlsBottom: area.bottom,
       height: bounds.height,
       contentTop: element.nextElementSibling.getBoundingClientRect().top,
@@ -473,24 +487,51 @@ async function checkTitleBar(page) {
   assert.ok(layout.controls);
   assert.equal(layout.draggable, 'drag');
   assert.ok(layout.fits);
+  assert.ok(layout.fullWidth);
+  assert.ok(layout.dividerWidth > 0);
   assert.ok(layout.dividerTop >= layout.controlsBottom + 0.5);
   assert.ok(layout.height > 0);
   assert.equal(layout.contentTop, layout.height);
 }
 
-async function checkFullscreen(app, page) {
+test('title bar fits at different zoom levels and stays hidden on fullscreen reload', async (t) => {
+  const profile = mkdtempSync(join(tmpdir(), 'cinny-title-bar-'));
+  const app = await launch(profile);
+  t.after(async () => {
+    await app.close();
+    rmSync(profile, { recursive: true, maxRetries: 3 });
+  });
+  const page = await app.firstWindow();
+  await page.waitForURL(`${APP_URL}login/*`);
+  const bar = page.locator('#root > header');
+  await bar.waitFor();
+  const checkZoom = async (zoom) => {
+    const previous = await page.evaluate(() => window.devicePixelRatio);
+    await app.evaluate(({ BrowserWindow }, factor) => {
+      BrowserWindow.getAllWindows()[0].webContents.setZoomFactor(factor);
+    }, zoom);
+    await page.waitForFunction((ratio) => window.devicePixelRatio !== ratio, previous);
+    await checkTitleBar(page);
+  };
+  await checkZoom(0.8);
+  await checkZoom(1.25);
+  await checkZoom(1);
+
   const fullscreen = (enabled) =>
     app.evaluate(({ BrowserWindow }, value) => {
       BrowserWindow.getAllWindows()[0].setFullScreen(value);
     }, enabled);
-  const bar = page.locator('#root > header');
   await fullscreen(true);
   await bar.waitFor({ state: 'hidden' });
+  assert.equal(await bar.evaluate((el) => el.nextElementSibling.getBoundingClientRect().top), 0);
+  await page.reload();
+  await bar.waitFor({ state: 'attached' });
+  assert.equal(await bar.isVisible(), false);
   assert.equal(await bar.evaluate((el) => el.nextElementSibling.getBoundingClientRect().top), 0);
   await fullscreen(false);
   await bar.waitFor({ state: 'visible' });
   await checkTitleBar(page);
-}
+});
 
 test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, async (t) => {
   const profile = mkdtempSync(join(tmpdir(), 'cinny-relaunch-'));
@@ -503,7 +544,6 @@ test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, 
   const page = await app.firstWindow();
   await page.waitForURL(`${APP_URL}login/*`);
   await checkTitleBar(page);
-  await checkFullscreen(app, page);
   assert.equal(await app.evaluate(({ app: main }) => main.hasSingleInstanceLock()), true);
   assert.ok(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.length));
   if (process.platform !== 'darwin') {
