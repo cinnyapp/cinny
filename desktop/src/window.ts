@@ -110,6 +110,11 @@ export function createMainWindow(url: string) {
 
   if (platform !== 'darwin') window.setMenuBarVisibility(false);
 
+  const syncFullscreen = () => window.webContents.send('desktop:fullscreen', window.isFullScreen());
+  window.on('enter-full-screen', syncFullscreen);
+  window.on('leave-full-screen', syncFullscreen);
+  window.webContents.on('dom-ready', syncFullscreen);
+
   if (state) {
     const { maximized, ...bounds } = state;
     restoreBounds(window, bounds);

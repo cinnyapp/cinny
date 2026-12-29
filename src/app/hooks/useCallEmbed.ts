@@ -144,10 +144,11 @@ export const useCallEmbedPlacementSync = (containerViewRef: RefObject<HTMLDivEle
     const container = containerViewRef.current;
     if (!embedEl || !container) return;
 
-    embedEl.style.top = `${container.offsetTop}px`;
-    embedEl.style.left = `${container.offsetLeft}px`;
-    embedEl.style.width = `${container.clientWidth}px`;
-    embedEl.style.height = `${container.clientHeight}px`;
+    const { top, left, width, height } = container.getBoundingClientRect();
+    embedEl.style.top = `${top}px`;
+    embedEl.style.left = `${left}px`;
+    embedEl.style.width = `${width}px`;
+    embedEl.style.height = `${height}px`;
   }, [callEmbedRef, containerViewRef]);
 
   useResizeObserver(

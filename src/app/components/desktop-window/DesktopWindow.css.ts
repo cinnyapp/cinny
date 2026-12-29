@@ -1,15 +1,24 @@
-import { style, StyleRule } from '@vanilla-extract/css';
+import { globalStyle, style, StyleRule } from '@vanilla-extract/css';
 import { color } from 'folds';
 
 export const TitleBar = style({
+  anchorName: '--cinny-title-bar',
   appRegion: 'drag',
+  boxSizing: 'content-box',
   userSelect: 'none',
   flexShrink: 0,
-  height: 'env(titlebar-area-height, 32px)',
+  height: 'calc(env(titlebar-area-height, 32px) + 1px)',
   backgroundColor: color.Background.Container,
   color: color.Background.OnContainer,
   borderBottom: `1px solid ${color.Background.ContainerLine}`,
+  selectors: {
+    'html[data-desktop-fullscreen] &': { display: 'none' },
+  },
 } as StyleRule);
+
+globalStyle(`#root:has(> ${TitleBar}) + #portalContainer > :not([role="tooltip"])`, {
+  top: 'anchor(--cinny-title-bar bottom, 0px)',
+});
 
 export const Title = style({
   display: 'flex',

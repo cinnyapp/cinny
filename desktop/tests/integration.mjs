@@ -256,6 +256,12 @@ async function checkCall(app, page, base) {
     page.getByRole('button', { name: 'Join', exact: true }).click(),
   ]);
   const src = await page.locator('iframe[title="Call Embed"]').getAttribute('src');
+  const container = page.locator('[data-call-embed-container]');
+  await container.waitFor();
+  const call = await container.boundingBox();
+  const bar = await page.locator('#root > header').boundingBox();
+  assert.ok(call.y >= bar.height);
+  assert.ok(call.x + call.width <= bar.width + 0.01);
   assert.ok(src.startsWith(`${APP_URL}public/element-call/index.html?`));
   assert.equal(
     new URL(src).searchParams.get('parentUrl'),
@@ -314,6 +320,12 @@ async function checkDesktopPreferences(page, profile) {
   const minimize = page.getByLabel('Minimize to Tray');
   const close = page.getByLabel('Close to Tray');
   await tray.waitFor();
+  const bar = await page.locator('#root > header').boundingBox();
+  const overlay = await page
+    .locator('#portalContainer > :not([role="tooltip"])')
+    .first()
+    .boundingBox();
+  assert.ok(overlay.y >= bar.height);
   assert.equal(await tray.isChecked(), false);
   assert.ok(await minimize.isDisabled());
   assert.ok(await close.isDisabled());
@@ -451,7 +463,9 @@ async function checkTitleBar(page) {
     return {
       controls: overlay.visible,
       draggable: getComputedStyle(element).getPropertyValue('app-region'),
-      fits: title.left >= area.left && title.right <= area.right,
+      fits: title.left >= area.left - 0.01 && title.right <= area.right + 0.01,
+      dividerTop: bounds.bottom - parseFloat(getComputedStyle(element).borderBottomWidth),
+      controlsBottom: area.bottom,
       height: bounds.height,
       contentTop: element.nextElementSibling.getBoundingClientRect().top,
     };
@@ -459,8 +473,23 @@ async function checkTitleBar(page) {
   assert.ok(layout.controls);
   assert.equal(layout.draggable, 'drag');
   assert.ok(layout.fits);
+  assert.ok(layout.dividerTop >= layout.controlsBottom + 0.5);
   assert.ok(layout.height > 0);
   assert.equal(layout.contentTop, layout.height);
+}
+
+async function checkFullscreen(app, page) {
+  const fullscreen = (enabled) =>
+    app.evaluate(({ BrowserWindow }, value) => {
+      BrowserWindow.getAllWindows()[0].setFullScreen(value);
+    }, enabled);
+  const bar = page.locator('#root > header');
+  await fullscreen(true);
+  await bar.waitFor({ state: 'hidden' });
+  assert.equal(await bar.evaluate((el) => el.nextElementSibling.getBoundingClientRect().top), 0);
+  await fullscreen(false);
+  await bar.waitFor({ state: 'visible' });
+  await checkTitleBar(page);
 }
 
 test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, async (t) => {
@@ -474,6 +503,7 @@ test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, 
   const page = await app.firstWindow();
   await page.waitForURL(`${APP_URL}login/*`);
   await checkTitleBar(page);
+  await checkFullscreen(app, page);
   assert.equal(await app.evaluate(({ app: main }) => main.hasSingleInstanceLock()), true);
   assert.ok(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.length));
   if (process.platform !== 'darwin') {
@@ -517,6 +547,7 @@ test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, 
     ),
     [{ id, visible: true, minimized: false, maximized: true, bounds }]
   );
+  await checkTitleBar(page);
 });
 
 test(
