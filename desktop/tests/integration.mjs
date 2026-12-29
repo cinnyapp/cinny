@@ -409,6 +409,30 @@ async function checkTrayNotifications(app, page, sync) {
   await session.detach();
 }
 
+async function checkTitleBar(page) {
+  const bar = page.locator('#root > header');
+  assert.equal(await bar.count(), 1);
+  assert.equal(await bar.textContent(), 'Cinny');
+  const layout = await bar.evaluate((element) => {
+    const overlay = navigator.windowControlsOverlay;
+    const area = overlay.getTitlebarAreaRect();
+    const bounds = element.getBoundingClientRect();
+    const title = element.firstElementChild.getBoundingClientRect();
+    return {
+      controls: overlay.visible,
+      draggable: getComputedStyle(element).getPropertyValue('app-region'),
+      fits: title.left >= area.left && title.right <= area.right,
+      height: bounds.height,
+      contentTop: element.nextElementSibling.getBoundingClientRect().top,
+    };
+  });
+  assert.ok(layout.controls);
+  assert.equal(layout.draggable, 'drag');
+  assert.ok(layout.fits);
+  assert.ok(layout.height > 0);
+  assert.equal(layout.contentTop, layout.height);
+}
+
 test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, async (t) => {
   const profile = mkdtempSync(join(tmpdir(), 'cinny-relaunch-'));
   writePreferences(profile, { trayEnabled: true, minimizeToTray: true, closeToTray: true });
@@ -419,6 +443,7 @@ test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, 
   });
   const page = await app.firstWindow();
   await page.waitForURL(`${APP_URL}login/*`);
+  await checkTitleBar(page);
   assert.equal(await app.evaluate(({ app: main }) => main.hasSingleInstanceLock()), true);
   assert.ok(await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.length));
   if (process.platform !== 'darwin') {
@@ -522,6 +547,7 @@ test(
       page.getByRole('button', { name: 'Retry' }).click(),
     ]);
     await checkMedia(page, media, 'alice');
+    await checkTitleBar(page);
     await checkDesktopPreferences(page, profile);
 
     await page.goto(login);
@@ -538,9 +564,10 @@ test(
     assert.equal(app.windows().length, 1);
     await checkTrayNotifications(app, page, await syncRequest.promise);
 
-    const bounds = await app.evaluate(({ BrowserWindow }) => {
+    const bounds = await app.evaluate(({ BrowserWindow, screen }) => {
       const main = BrowserWindow.getAllWindows()[0];
-      main.setBounds({ x: 24, y: 32, width: 900, height: 620 });
+      const { x, y } = screen.getPrimaryDisplay().workArea;
+      main.setBounds({ x: x + 24, y: y + 32, width: 900, height: 620 });
       main.maximize();
       return main.getNormalBounds();
     });

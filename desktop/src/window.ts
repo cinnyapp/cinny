@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, screen, shell } from 'electron';
+import { app, BrowserWindow, dialog, type Rectangle, screen, shell } from 'electron';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emitWarning, platform } from 'node:process';
@@ -70,6 +70,20 @@ function handleNavigation(window: BrowserWindow, appUrl: string) {
   contents.on('did-create-window', (child) => guardAuthWindow(child, window, appUrl));
 }
 
+function restoreBounds(window: BrowserWindow, bounds: Rectangle) {
+  window.setBounds(bounds);
+  if (platform !== 'win32') return;
+
+  let { width, height } = bounds;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const [actualWidth, actualHeight] = window.getSize();
+    if (actualWidth <= bounds.width && actualHeight <= bounds.height) break;
+    if (actualWidth > bounds.width && width > 1) width -= 1;
+    if (actualHeight > bounds.height && height > 1) height -= 1;
+    window.setSize(width, height);
+  }
+}
+
 export function createMainWindow(url: string) {
   const path = join(app.getPath('userData'), 'window-state.json');
   const state = readWindowState(
@@ -79,6 +93,8 @@ export function createMainWindow(url: string) {
   const { workArea } = screen.getPrimaryDisplay();
   const window = new BrowserWindow({
     title: 'Cinny',
+    titleBarStyle: 'hidden',
+    titleBarOverlay: { height: 32 },
     show: false,
     width: Math.min(1200, workArea.width),
     height: Math.min(800, workArea.height),
@@ -89,7 +105,7 @@ export function createMainWindow(url: string) {
 
   if (state) {
     const { maximized, ...bounds } = state;
-    window.setBounds(bounds);
+    restoreBounds(window, bounds);
     if (maximized) window.maximize();
   }
   window.on('close', () => {
