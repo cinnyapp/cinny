@@ -1,4 +1,14 @@
-import { app, type BrowserWindow, dialog, Menu, net, protocol, Tray } from 'electron';
+import {
+  app,
+  autoUpdater,
+  type BrowserWindow,
+  dialog,
+  Menu,
+  net,
+  powerMonitor,
+  protocol,
+  Tray,
+} from 'electron';
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
@@ -78,7 +88,7 @@ function start() {
   window?.once('ready-to-show', () => startUpdater(window).catch(emitWarning));
 
   try {
-    tray.setEnabled(readPreferences(app.getPath('userData')).trayEnabled);
+    tray.setPreferences(readPreferences(app.getPath('userData')));
   } catch (error) {
     emitWarning(`Could not initialize the system tray: ${error}`);
   }
@@ -86,6 +96,8 @@ function start() {
   app.on('activate', main.show);
   app.on('second-instance', main.show);
   app.on('before-quit', main.beginQuit);
+  autoUpdater.on('before-quit-for-update', main.beginQuit);
+  powerMonitor.on('shutdown', main.beginQuit);
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });

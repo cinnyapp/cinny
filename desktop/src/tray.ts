@@ -1,6 +1,7 @@
 import type { Tray as TrayIcon } from 'electron';
 import { join } from 'node:path';
 import { platform } from 'node:process';
+import type { DesktopPreferences } from './preferences.js';
 import type { createWindowLifecycle } from './window-lifecycle.js';
 
 function iconName() {
@@ -14,6 +15,7 @@ export function createTray(
   main: ReturnType<typeof createWindowLifecycle>
 ) {
   let icon: TrayIcon | undefined;
+  let preferences: DesktopPreferences | undefined;
   let visible = false;
 
   function buildMenu() {
@@ -36,7 +38,15 @@ export function createTray(
     window.on('show', () => updateVisibility(true));
     window.on('restore', () => updateVisibility(true));
     window.on('hide', () => updateVisibility(false));
-    window.on('minimize', () => updateVisibility(false));
+    window.on('minimize', () => {
+      updateVisibility(false);
+      if (icon && preferences?.minimizeToTray && !main.quitting) main.hide();
+    });
+    window.on('close', (event) => {
+      if (!icon || !preferences?.closeToTray || main.quitting) return;
+      event.preventDefault();
+      main.hide();
+    });
     window.on('closed', () => updateVisibility(false));
   });
 
@@ -47,9 +57,10 @@ export function createTray(
 
   app.on('will-quit', destroy);
 
-  function setEnabled(enabled: boolean) {
-    if (enabled === Boolean(icon)) return;
-    if (!enabled) {
+  function setPreferences(next: DesktopPreferences) {
+    preferences = next;
+    if (next.trayEnabled === Boolean(icon)) return;
+    if (!next.trayEnabled) {
       if (!visible) main.show();
       destroy();
       return;
@@ -71,5 +82,5 @@ export function createTray(
     }
   }
 
-  return { setEnabled };
+  return { setPreferences };
 }

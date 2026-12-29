@@ -26,11 +26,20 @@ function fixture() {
 test('ignores activation while quitting, even after the window closes', () => {
   const { lifecycle, events } = fixture();
   const window = lifecycle.show();
+  assert.equal(lifecycle.quitting, false);
   lifecycle.beginQuit();
+  assert.equal(lifecycle.quitting, true);
   lifecycle.show();
   window.emit('closed');
   lifecycle.show();
   assert.deepEqual(events, ['create', 'show']);
+});
+
+test('ending the Windows session allows the window to close', () => {
+  const { lifecycle } = fixture();
+  const window = lifecycle.show();
+  window.emit('session-end');
+  assert.equal(lifecycle.quitting, true);
 });
 
 test('hiding a closed window does nothing and activation creates a replacement', () => {

@@ -10,6 +10,7 @@ import { test } from 'node:test';
 import { promisify } from 'node:util';
 import electron from 'electron';
 import { _electron as automation } from 'playwright-core';
+import { writePreferences } from '../dist/preferences.js';
 import { APP_URL } from '../dist/protocol.js';
 
 const executable = process.env.CINNY_DESKTOP_EXECUTABLE;
@@ -268,7 +269,29 @@ async function checkCall(app, page, base) {
   assert.equal(await frame.evaluate(capture, 'screen'), 'AbortError');
   assert.deepEqual(await app.evaluate(() => globalThis.prompts), ['Test window']);
   await mockMediaDialogs(app, true);
-  assert.deepEqual(await frame.evaluate(capture, 'screen'), [['video', 'live']]);
+  const tracks = await frame.evaluateHandle(async () => {
+    const screen = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: true });
+    const devices = await navigator.mediaDevices.getUserMedia({ audio: true, video: true });
+    return [...screen.getTracks(), ...devices.getTracks()];
+  });
+  const hidden = await app.evaluate(({ BrowserWindow }) => {
+    const window = BrowserWindow.getAllWindows()[0];
+    window.close();
+    return !window.isDestroyed() && !window.isVisible();
+  });
+  assert.equal(hidden, true);
+  assert.deepEqual(
+    await tracks.evaluate((active) => active.map((track) => [track.kind, track.readyState]).sort()),
+    [
+      ['audio', 'live'],
+      ['video', 'live'],
+      ['video', 'live'],
+    ]
+  );
+  await tracks.evaluate((active) => active.forEach((track) => track.stop()));
+  await tracks.dispose();
+  await app.evaluate(({ app: main }) => main.emit('activate'));
+  await page.waitForFunction(() => !document.hidden);
   assert.deepEqual(await app.evaluate(() => globalThis.prompts), ['Test window']);
   await app.evaluate(({ Menu }) => {
     Object.assign(Menu.prototype, { popup: ({ callback }) => callback() });
@@ -281,8 +304,9 @@ async function checkCall(app, page, base) {
   assert.deepEqual(await app.evaluate(() => globalThis.prompts), ['Test window']);
 }
 
-test('relaunch and activation restore the original Cinny window', { timeout: 45000 }, async (t) => {
+test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, async (t) => {
   const profile = mkdtempSync(join(tmpdir(), 'cinny-relaunch-'));
+  writePreferences(profile, { trayEnabled: true, minimizeToTray: true, closeToTray: true });
   const app = await launch(profile);
   t.after(async () => {
     await app.close();
@@ -296,7 +320,7 @@ test('relaunch and activation restore the original Cinny window', { timeout: 450
     const normalBounds = window.getNormalBounds();
     window.maximize();
     await new Promise((resolve) => {
-      window.once('minimize', () => resolve());
+      window.once('hide', () => resolve());
       window.minimize();
     });
     return { id: window.id, bounds: normalBounds };
@@ -396,6 +420,7 @@ test(
       return main.getNormalBounds();
     });
     await app.close();
+    writePreferences(profile, { trayEnabled: true, minimizeToTray: false, closeToTray: true });
     app = await launch(profile);
     const restored = await app.firstWindow();
     await mockMediaDialogs(app, true);
