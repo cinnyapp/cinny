@@ -66,9 +66,21 @@ function FaviconUpdater() {
   return null;
 }
 
+function useNotificationNavigation() {
+  const navigate = useNavigate();
+  return useCallback(
+    (path: string) => {
+      if (window.closed) return;
+      window.cinnyDesktop?.showWindow().catch(() => window.focus());
+      navigate(path);
+    },
+    [navigate]
+  );
+}
+
 function InviteNotifications() {
   const ct = useClient();
-  const navigate = useNavigate();
+  const navigate = useNotificationNavigation();
 
   const { play } = useSound(InviteSound);
 
@@ -87,7 +99,7 @@ function InviteNotifications() {
       });
 
       noti.onclick = () => {
-        if (!window.closed) navigate(getInboxInvitesPath());
+        navigate(getInboxInvitesPath());
         noti.close();
       };
     },
@@ -120,7 +132,7 @@ function InviteNotifications() {
 
 function MessageNotifications() {
   const ct = useClient();
-  const navigate = useNavigate();
+  const navigate = useNotificationNavigation();
   const notifRef = useRef<Notification>();
 
   const { play } = useSound(NotificationSound);
@@ -148,7 +160,7 @@ function MessageNotifications() {
       });
 
       noti.onclick = () => {
-        if (!window.closed) navigate(getInboxNotificationsPath());
+        navigate(getInboxNotificationsPath());
         noti.close();
         notifRef.current = undefined;
       };

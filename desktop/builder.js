@@ -33,6 +33,7 @@ export default {
   artifactName: `Cinny-${version}-\${os}-\${arch}.\${ext}`,
   files: [
     'dist/**/*.js',
+    'dist/preload.cjs',
     ...(key ? [] : ['!dist/updater.js', '!node_modules/**']),
     { from: '../dist', to: 'renderer' },
     { from: '..', filter: ['LICENSE'] },

@@ -1,7 +1,7 @@
 import type { Tray as TrayIcon } from 'electron';
 import { join } from 'node:path';
 import { platform } from 'node:process';
-import type { DesktopPreferences } from './preferences.js';
+import type { DesktopPreferences } from '../../src/desktop.js';
 import type { createWindowLifecycle } from './window-lifecycle.js';
 
 function iconName() {

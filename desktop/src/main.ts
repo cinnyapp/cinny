@@ -3,6 +3,7 @@ import {
   autoUpdater,
   type BrowserWindow,
   dialog,
+  ipcMain,
   Menu,
   net,
   powerMonitor,
@@ -13,7 +14,7 @@ import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { emitWarning } from 'node:process';
-import { readPreferences } from './preferences.js';
+import { registerDesktopBridge } from './bridge.js';
 import { APP_ID, APP_URL, createProtocolHandler } from './protocol.js';
 import { createTray } from './tray.js';
 import { createMainWindow } from './window.js';
@@ -82,16 +83,12 @@ function start() {
     );
   }
 
-  const main = createWindowLifecycle(() => createMainWindow(devUrl || APP_URL));
+  const appUrl = devUrl || APP_URL;
+  const main = createWindowLifecycle(() => createMainWindow(appUrl));
   const tray = createTray({ app, Menu, Tray }, main);
+  registerDesktopBridge(ipcMain, main, tray, appUrl, app.getPath('userData'));
   const window = main.show();
   window?.once('ready-to-show', () => startUpdater(window).catch(emitWarning));
-
-  try {
-    tray.setPreferences(readPreferences(app.getPath('userData')));
-  } catch (error) {
-    emitWarning(`Could not initialize the system tray: ${error}`);
-  }
 
   app.on('activate', main.show);
   app.on('second-instance', main.show);

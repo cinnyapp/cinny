@@ -30,6 +30,9 @@ export function createWindowLifecycle(createWindow: () => BrowserWindow) {
     show,
     hide,
     beginQuit,
+    get window() {
+      return window;
+    },
     get quitting() {
       return quitting;
     },

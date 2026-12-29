@@ -82,7 +82,7 @@ export function createMainWindow(url: string) {
     show: false,
     width: Math.min(1200, workArea.width),
     height: Math.min(800, workArea.height),
-    webPreferences,
+    webPreferences: { ...webPreferences, preload: join(app.getAppPath(), 'dist', 'preload.cjs') },
   });
 
   if (state) {

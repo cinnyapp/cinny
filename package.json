@@ -13,7 +13,7 @@
     "desktop:build": "npm run build && tsc -p desktop",
     "desktop:package": "npm run desktop:build && npm --prefix desktop run package --",
     "desktop:preview": "tsc -p desktop && node desktop/scripts/dev.mjs --preview",
-    "desktop:lint": "eslint --max-warnings=0 --ext .ts,.mjs,.js desktop/builder.js desktop/src desktop/scripts desktop/tests && prettier --check desktop .github/workflows/desktop.yml",
+    "desktop:lint": "eslint --max-warnings=0 --ext .ts,.cts,.mjs,.js desktop/builder.js desktop/src desktop/scripts desktop/tests && prettier --check desktop .github/workflows/desktop.yml",
     "desktop:test": "tsc -p desktop && node --test desktop/tests/*.test.mjs",
     "desktop:test:integration": "tsc -p desktop && node --test desktop/tests/integration.mjs",
     "desktop:typecheck": "tsc -p desktop --noEmit",

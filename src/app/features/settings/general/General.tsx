@@ -59,6 +59,7 @@ import { useMessageLayoutItems } from '../../../hooks/useMessageLayout';
 import { useMessageSpacingItems } from '../../../hooks/useMessageSpacing';
 import { useDateFormatItems } from '../../../hooks/useDateFormat';
 import { SequenceCardStyle } from '../styles.css';
+import { Desktop } from './Desktop';
 
 type ThemeSelectorProps = {
   themeNames: Record<string, string>;
@@ -1021,6 +1022,7 @@ export function General({ requestClose }: GeneralProps) {
           <PageContent>
             <Box direction="Column" gap="700">
               <Appearance />
+              {window.cinnyDesktop && <Desktop desktop={window.cinnyDesktop} />}
               <DateAndTime />
               <RoomList />
               <Editor />

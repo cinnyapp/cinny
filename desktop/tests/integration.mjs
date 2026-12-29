@@ -214,6 +214,7 @@ async function checkNavigation(app, page, base) {
   assert.equal(await popup.evaluate(capture, 'screen'), 'NotAllowedError');
   assert.deepEqual(await app.evaluate(() => globalThis.prompts), []);
   assert.equal(await popup.evaluate(() => typeof window.require), 'undefined');
+  assert.equal(await popup.evaluate(() => typeof window.cinnyDesktop), 'undefined');
   assert.equal(
     await popup.evaluate(() => window.open('https://example.invalid/nested') === null),
     true
@@ -260,6 +261,7 @@ async function checkCall(app, page, base) {
     await page.evaluate(() => window.location.origin)
   );
   const frame = page.frame({ url: src });
+  assert.equal(await frame.evaluate(() => typeof window.cinnyDesktop), 'undefined');
   assert.deepEqual(await frame.evaluate(capture, { audio: true, video: true }), [
     ['audio', 'live'],
     ['video', 'live'],
@@ -302,6 +304,75 @@ async function checkCall(app, page, base) {
   });
   assert.equal(await frame.evaluate(capture, 'screen'), 'AbortError');
   assert.deepEqual(await app.evaluate(() => globalThis.prompts), ['Test window']);
+}
+
+async function checkDesktopPreferences(page) {
+  await page.getByRole('button', { name: /^a$/i }).click();
+  await page.getByText('User Settings', { exact: true }).click();
+  const tray = page.getByLabel('Enable System Tray');
+  const minimize = page.getByLabel('Minimize to Tray');
+  const close = page.getByLabel('Close to Tray');
+  await tray.waitFor();
+  assert.equal(await tray.isChecked(), false);
+  assert.ok(await minimize.isDisabled());
+  assert.ok(await close.isDisabled());
+  await tray.click();
+  await minimize.click();
+  await close.click();
+  await tray.click();
+  await page.locator('[aria-label="Enable System Tray"]:enabled').waitFor();
+  assert.ok(await minimize.isDisabled());
+  assert.ok(await close.isDisabled());
+  assert.ok(await minimize.isChecked());
+  assert.ok(await close.isChecked());
+  await tray.click();
+  await minimize.click();
+}
+
+async function checkInviteNotification(app, page, sync) {
+  await page.evaluate(() => {
+    window.Notification = class {
+      static permission = 'granted';
+
+      constructor() {
+        window.notification = this;
+      }
+
+      close() {
+        this.onclick = null;
+      }
+    };
+  });
+  const hidden = await app.evaluate(({ BrowserWindow }) => {
+    const main = BrowserWindow.getAllWindows()[0];
+    main.close();
+    return !main.isVisible();
+  });
+  assert.ok(hidden);
+  const create = {
+    type: 'm.room.create',
+    sender: '@alice:test.invalid',
+    state_key: '',
+    content: { creator: '@alice:test.invalid', room_version: '10' },
+  };
+  const invite = {
+    type: 'm.room.member',
+    sender: '@alice:test.invalid',
+    state_key: '@bob:test.invalid',
+    content: { membership: 'invite' },
+  };
+  await sync.fulfill({
+    json: {
+      next_batch: 'third',
+      rooms: { invite: { '!invite:test.invalid': { invite_state: { events: [create, invite] } } } },
+    },
+  });
+  await page.waitForFunction(() => window.notification?.onclick, null, { polling: 100 });
+  await page.evaluate(() => window.notification.onclick());
+  await page.waitForURL(`${APP_URL}inbox/invites/`);
+  assert.ok(
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())
+  );
 }
 
 test('relaunch and activation restore Cinny from the tray', { timeout: 45000 }, async (t) => {
@@ -405,13 +476,21 @@ test(
       page.getByRole('button', { name: 'Retry' }).click(),
     ]);
     await checkMedia(page, media, 'alice');
+    await checkDesktopPreferences(page);
 
     await page.goto(login);
+    const syncRequest = Promise.withResolvers();
+    await page.route(
+      (url) => url.pathname.endsWith('/sync') && url.searchParams.get('since') === 'second',
+      (route) => syncRequest.resolve(route),
+      { times: 1 }
+    );
     await page.getByText('Continue with SSO').click();
     await page.waitForURL(`${APP_URL}home/`);
     await page.getByText('Welcome to Cinny').waitFor();
     await checkMedia(page, media, 'bob');
     assert.equal(app.windows().length, 1);
+    await checkInviteNotification(app, page, await syncRequest.promise);
 
     const bounds = await app.evaluate(({ BrowserWindow }) => {
       const main = BrowserWindow.getAllWindows()[0];
@@ -420,7 +499,6 @@ test(
       return main.getNormalBounds();
     });
     await app.close();
-    writePreferences(profile, { trayEnabled: true, minimizeToTray: false, closeToTray: true });
     app = await launch(profile);
     const restored = await app.firstWindow();
     await mockMediaDialogs(app, true);
@@ -433,6 +511,11 @@ test(
       })
     );
     await restored.getByText('Choose an account to continue.').waitFor();
+    assert.deepEqual(await restored.evaluate(() => window.cinnyDesktop.getPreferences()), {
+      trayEnabled: true,
+      minimizeToTray: false,
+      closeToTray: true,
+    });
     assert.equal(
       await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isMaximized()),
       true

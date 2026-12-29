@@ -1,11 +1,6 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-export type DesktopPreferences = {
-  trayEnabled: boolean;
-  minimizeToTray: boolean;
-  closeToTray: boolean;
-};
+import type { DesktopPreferences } from '../../src/desktop.js';
 
 export function readPreferences(userData: string): DesktopPreferences {
   let stored: Partial<DesktopPreferences> | null;
@@ -21,13 +16,21 @@ export function readPreferences(userData: string): DesktopPreferences {
   };
 }
 
-export function writePreferences(userData: string, preferences: DesktopPreferences) {
-  const { trayEnabled, minimizeToTray, closeToTray } = preferences;
-  if (![trayEnabled, minimizeToTray, closeToTray].every((value) => typeof value === 'boolean')) {
+export function parsePreferences(value: unknown): DesktopPreferences {
+  const { trayEnabled, minimizeToTray, closeToTray } = (value ?? {}) as Partial<DesktopPreferences>;
+  if (
+    typeof trayEnabled !== 'boolean' ||
+    typeof minimizeToTray !== 'boolean' ||
+    typeof closeToTray !== 'boolean'
+  ) {
     throw new TypeError('Desktop preferences must be booleans');
   }
+  return { trayEnabled, minimizeToTray, closeToTray };
+}
+
+export function writePreferences(userData: string, preferences: DesktopPreferences) {
   const path = join(userData, 'preferences.json');
-  const data = JSON.stringify({ trayEnabled, minimizeToTray, closeToTray });
+  const data = JSON.stringify(parsePreferences(preferences));
   writeFileSync(`${path}.tmp`, data);
   renameSync(`${path}.tmp`, path);
 }
