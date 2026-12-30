@@ -30,7 +30,7 @@ import { CompactUploadCardRenderer } from '../upload-card';
 import { UploadSuccess } from '../../state/upload';
 import { getImageInfo, UploadContent } from '../../utils/matrix';
 import { getImageFileUrl, loadImageElement, renameFile } from '../../utils/dom';
-import { replaceSpaceWithDash, suffixRename } from '../../utils/common';
+import { randomStr, replaceSpaceWithDash, suffixRename } from '../../utils/common';
 import { getFileNameWithoutExt } from '../../utils/mimeTypes';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 
@@ -130,10 +130,8 @@ export const ImagePackContent = as<'div', ImagePackContentProps>(
           url: data.mxc,
           info: getImageInfo(imgEl, data.file),
         };
-        const image = PackImageReader.fromPackImage(
-          getFileNameWithoutExt(data.file.name),
-          packImage
-        );
+        const fileName = 'name' in data.file ? data.file.name : randomStr(6);
+        const image = PackImageReader.fromPackImage(getFileNameWithoutExt(fileName), packImage);
         if (!image) return;
         handleUploadRemove(data.file);
         setUploadedImages((imgs) => [image, ...imgs]);

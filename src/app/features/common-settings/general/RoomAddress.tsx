@@ -360,7 +360,7 @@ function LocalAddressesList({
           </Box>
         );
       })}
-      {error && (
+      {!!error && (
         <Text size="T200" style={{ color: color.Critical.Main }}>
           {error instanceof Error ? error.message : 'Unknown Error'}
         </Text>

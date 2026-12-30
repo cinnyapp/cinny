@@ -37,7 +37,7 @@ function PreviewImage({ fileItem }: PreviewImageProps) {
         height: toRem(152),
         filter: metadata.markedAsSpoiler ? 'blur(44px)' : undefined,
       }}
-      alt={originalFile.name}
+      alt={'name' in originalFile ? originalFile.name : 'Unknown'}
       src={fileUrl}
     />
   );
@@ -218,7 +218,7 @@ export function UploadCardRenderer({
       }
     >
       <Text size="H6" truncate>
-        {file.name}
+        {'name' in file ? file.name : 'Unknown'}
       </Text>
       {upload.status === UploadStatus.Success && (
         <Icon style={{ color: color.Success.Main }} src={Icons.Check} size="100" />

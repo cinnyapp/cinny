@@ -12,6 +12,7 @@ import React from 'react';
 import { config, Menu, MenuItem, Text } from 'folds';
 import { stopPropagation } from '../utils/keyboard';
 import { useMemberSortMenu } from '../hooks/useMemberSort';
+import { useRoomMembersAPI } from '../hooks/useRoomMembers';
 
 type MemberSortMenuProps = {
   requestClose: () => void;
@@ -19,7 +20,8 @@ type MemberSortMenuProps = {
   onSelect: (index: number) => void;
 };
 export function MemberSortMenu({ selected, onSelect, requestClose }: MemberSortMenuProps) {
-  const memberSortMenu = useMemberSortMenu();
+  const membersAPI = useRoomMembersAPI();
+  const memberSortMenu = useMemberSortMenu(membersAPI.getName);
 
   return (
     <FocusTrap
