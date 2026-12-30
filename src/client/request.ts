@@ -91,10 +91,10 @@ export function getAuthUploadRequest<D extends object, ED = MatrixErrorData>(
       };
 
       xhr.onload = () => {
-        const contentType = xhr.getResponseHeader('Content-Type');
-        if (contentType !== 'application/json') {
+        const respContentType = xhr.getResponseHeader('Content-Type');
+        if (respContentType !== 'application/json') {
           reject(
-            new TypeError(`Expected JSON response but received "${contentType || 'unknown'}"`)
+            new TypeError(`Expected JSON response but received "${respContentType || 'unknown'}"`)
           );
           return;
         }
