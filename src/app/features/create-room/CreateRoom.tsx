@@ -327,7 +327,7 @@ export function CreateRoomForm({
         <Box style={{ color: color.Critical.Main }} alignItems="Center" gap="200">
           <Icon src={Icons.Warning} filled size="100" />
           <Text size="T300" style={{ color: color.Critical.Main }}>
-            {error && <b>error.message</b>}
+            {error && <b>{error.message}</b>}
             {respError &&
               (respError.data.errcode === ErrorCode.M_LIMIT_EXCEEDED ? (
                 <b>
