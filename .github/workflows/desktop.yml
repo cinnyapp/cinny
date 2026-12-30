@@ -57,8 +57,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        include:
+          - os: windows-latest
+            signing: ${{ vars.CINNY_WINDOWS_SIGNING }}
+          - os: macos-latest
+            signing: ${{ vars.CINNY_MACOS_SIGNING }}
+          - os: ubuntu-latest
+            signing: 'false'
     runs-on: ${{ matrix.os }}
+    env:
+      SIGN_PLATFORM: ${{ github.event_name == 'release' && matrix.signing != 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -74,20 +82,23 @@ jobs:
       - name: Build installers
         shell: bash
         env:
-          CSC_LINK: ${{ github.event_name == 'release' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
-          CSC_KEY_PASSWORD: ${{ github.event_name == 'release' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_KEY_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD) || '' }}
-          APPLE_ID: ${{ github.event_name == 'release' && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ github.event_name == 'release' && runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ github.event_name == 'release' && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          CSC_LINK: ${{ env.SIGN_PLATFORM == 'true' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
+          CSC_KEY_PASSWORD: ${{ env.SIGN_PLATFORM == 'true' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_KEY_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD) || '' }}
+          APPLE_ID: ${{ env.SIGN_PLATFORM == 'true' && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ env.SIGN_PLATFORM == 'true' && runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ env.SIGN_PLATFORM == 'true' && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           flags=()
-          if [[ "$GITHUB_EVENT_NAME" == release && "$RUNNER_OS" != Linux ]]; then
+          if [[ "$SIGN_PLATFORM" == true ]]; then
             test -n "$CSC_LINK"
             flags+=(--config.forceCodeSigning=true)
             if [[ "$RUNNER_OS" == macOS ]]; then
               test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || exit 1
             fi
           else
+            if [[ "$GITHUB_EVENT_NAME" == release && "$RUNNER_OS" != Linux ]]; then
+              echo "::warning::Publisher signing is disabled for $RUNNER_OS"
+            fi
             unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
@@ -102,14 +113,14 @@ jobs:
             cp desktop/managed/Cinny-* desktop/release/
           fi
       - name: Verify Authenticode signatures
-        if: github.event_name == 'release' && runner.os == 'Windows'
+        if: env.SIGN_PLATFORM == 'true' && runner.os == 'Windows'
         shell: pwsh
         run: |
           Get-ChildItem desktop/release/*.exe, desktop/release/*.msi | ForEach-Object {
             if ((Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid') { throw "Invalid signature on $_" }
           }
       - name: Verify macOS signing and notarization
-        if: github.event_name == 'release' && runner.os == 'macOS'
+        if: env.SIGN_PLATFORM == 'true' && runner.os == 'macOS'
         run: |
           codesign --verify --deep --strict desktop/release/mac-universal/Cinny.app
           xcrun stapler validate desktop/release/mac-universal/Cinny.app
