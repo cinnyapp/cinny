@@ -1,6 +1,5 @@
-import {
+import electron, {
   app,
-  autoUpdater,
   type BrowserWindow,
   dialog,
   ipcMain,
@@ -40,8 +39,7 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 async function startUpdater(window: BrowserWindow) {
-  if (!app.isPackaged || process.windowsStore) return;
-  if (process.platform === 'linux' && !process.env.APPIMAGE) return;
+  if (!app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) return;
   const { cinnyUpdates } = createRequire(import.meta.url)('../package.json');
   if (!cinnyUpdates || !existsSync(join(process.resourcesPath, 'app-update.yml'))) return;
 
@@ -95,12 +93,14 @@ function start() {
   const tray = createTray({ app, Menu, Tray }, main);
   registerDesktopBridge(ipcMain, main, tray, appUrl, app.getPath('userData'));
   const window = main.show();
-  window?.once('ready-to-show', () => startUpdater(window).catch(emitWarning));
+  if (!process.mas && !process.windowsStore) {
+    window?.once('ready-to-show', () => startUpdater(window).catch(emitWarning));
+    electron.autoUpdater.on('before-quit-for-update', main.beginQuit);
+  }
 
   app.on('activate', main.show);
   app.on('second-instance', main.show);
   app.on('before-quit', main.beginQuit);
-  autoUpdater.on('before-quit-for-update', main.beginQuit);
   powerMonitor.on('shutdown', main.beginQuit);
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();

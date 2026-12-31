@@ -1,5 +1,6 @@
 experiment
 dist
+desktop/docs/
 desktop/release/
 desktop/build/appx/
 node_modules

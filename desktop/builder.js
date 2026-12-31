@@ -1,5 +1,5 @@
 import { createPublicKey } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { env, platform } from 'node:process';
 import { APP_ID } from './dist/protocol.js';
@@ -9,8 +9,13 @@ const { version, description, author, license } = JSON.parse(
 );
 
 const updateUrl = 'https://github.com/cinnyapp/cinny/releases/latest/download/';
-const adHoc = platform === 'darwin' && !env.CSC_LINK && !env.CSC_NAME;
-const keyPath = env.CINNY_UPDATE_PUBLIC_KEY;
+const mas = env.CINNY_MAS === 'true';
+const profile = env.MAS_PROVISIONING_PROFILE_PATH;
+if (mas && (!profile || !statSync(profile, { throwIfNoEntry: false })?.isFile())) {
+  throw new Error('Set MAS_PROVISIONING_PROFILE_PATH to the Mac App Store provisioning profile.');
+}
+const adHoc = !mas && platform === 'darwin' && !env.CSC_LINK && !env.CSC_NAME;
+const keyPath = mas ? undefined : env.CINNY_UPDATE_PUBLIC_KEY;
 const pem = keyPath && readFileSync(resolve(import.meta.dirname, '..', keyPath), 'utf8');
 const key = pem?.startsWith('-----BEGIN PUBLIC KEY-----') && createPublicKey(pem);
 if (keyPath && (!key || key.asymmetricKeyType !== 'ed25519')) {
@@ -60,6 +65,16 @@ export default {
     minVersion: '10.0.17763.0',
     capabilities: ['internetClient', 'microphone', 'webcam'],
   },
+  ...(mas && {
+    forceCodeSigning: true,
+    buildVersion: env.GITHUB_RUN_NUMBER && `${env.GITHUB_RUN_NUMBER}.${env.GITHUB_RUN_ATTEMPT}`,
+    mas: {
+      type: 'distribution',
+      provisioningProfile: resolve(profile),
+      entitlements: 'build/entitlements.mas.plist',
+      entitlementsInherit: 'build/entitlements.mas.inherit.plist',
+    },
+  }),
   mac: {
     ...(adHoc && {
       identity: '-',
@@ -69,10 +84,7 @@ export default {
     }),
     extraResources: ['build/trayTemplate.png', 'build/trayTemplate@2x.png'],
     category: 'public.app-category.social-networking',
-    target: [
-      { target: 'dmg', arch: ['universal'] },
-      { target: 'zip', arch: ['universal'] },
-    ],
+    target: (mas ? ['mas'] : ['dmg', 'zip']).map((target) => ({ target, arch: ['universal'] })),
     extendInfo: {
       NSCameraUsageDescription: 'Cinny uses your camera for video calls.',
       NSMicrophoneUsageDescription: 'Cinny uses your microphone for voice and video calls.',

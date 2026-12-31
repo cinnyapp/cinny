@@ -6,6 +6,7 @@
   "main": "dist/main.js",
   "scripts": {
     "package": "electron-builder --config builder.js --publish never",
+    "package:mas": "CINNY_MAS=true electron-builder --config builder.js --mac --publish never",
     "package:store": "powershell -NoProfile -File scripts/store.ps1"
   },
   "devDependencies": {

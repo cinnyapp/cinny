@@ -1,4 +1,5 @@
 dist
+desktop/docs/
 desktop/release/
 node_modules
 package.json
