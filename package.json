@@ -88,7 +88,7 @@
     "slate-dom": "0.123.0",
     "slate-history": "0.113.1",
     "slate-react": "0.123.0",
-    "ua-parser-js": "1.0.35"
+    "ua-parser-js": "1.0.42"
   },
   "devDependencies": {
     "@element-hq/element-call-embedded": "0.29.0",
