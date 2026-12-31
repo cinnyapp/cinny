@@ -57,16 +57,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            signing: ${{ vars.CINNY_WINDOWS_SIGNING }}
-          - os: macos-latest
-            signing: ${{ vars.CINNY_MACOS_SIGNING }}
-          - os: ubuntu-latest
-            signing: 'false'
+        os: [windows-latest, macos-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     env:
-      SIGN_PLATFORM: ${{ github.event_name == 'release' && matrix.signing != 'false' }}
+      SIGN_MACOS: ${{ github.event_name == 'release' && matrix.os == 'macos-latest' && vars.CINNY_MACOS_SIGNING != 'false' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -82,28 +76,26 @@ jobs:
       - name: Build installers
         shell: bash
         env:
-          CSC_LINK: ${{ env.SIGN_PLATFORM == 'true' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_LINK || runner.os == 'macOS' && secrets.MAC_CSC_LINK) || '' }}
-          CSC_KEY_PASSWORD: ${{ env.SIGN_PLATFORM == 'true' && (runner.os == 'Windows' && secrets.WINDOWS_CSC_KEY_PASSWORD || runner.os == 'macOS' && secrets.MAC_CSC_KEY_PASSWORD) || '' }}
-          APPLE_ID: ${{ env.SIGN_PLATFORM == 'true' && runner.os == 'macOS' && secrets.APPLE_ID || '' }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ env.SIGN_PLATFORM == 'true' && runner.os == 'macOS' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
-          APPLE_TEAM_ID: ${{ env.SIGN_PLATFORM == 'true' && runner.os == 'macOS' && secrets.APPLE_TEAM_ID || '' }}
+          CSC_LINK: ${{ env.SIGN_MACOS == 'true' && secrets.MAC_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ env.SIGN_MACOS == 'true' && secrets.MAC_CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ env.SIGN_MACOS == 'true' && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ env.SIGN_MACOS == 'true' && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ env.SIGN_MACOS == 'true' && secrets.APPLE_TEAM_ID || '' }}
         run: |
           flags=()
-          if [[ "$SIGN_PLATFORM" == true ]]; then
+          if [[ "$SIGN_MACOS" == true ]]; then
             test -n "$CSC_LINK"
+            test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || exit 1
             flags+=(--config.forceCodeSigning=true)
-            if [[ "$RUNNER_OS" == macOS ]]; then
-              test -n "$APPLE_ID" && test -n "$APPLE_APP_SPECIFIC_PASSWORD" && test -n "$APPLE_TEAM_ID" || exit 1
-            fi
           else
-            if [[ "$GITHUB_EVENT_NAME" == release && "$RUNNER_OS" != Linux ]]; then
+            if [[ "$GITHUB_EVENT_NAME" == release && "$RUNNER_OS" == macOS ]]; then
               echo "::warning::Publisher signing is disabled for $RUNNER_OS"
             fi
-            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+            unset CSC_LINK WIN_CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
           if [[ "$RUNNER_OS" == Windows ]]; then
-            npm --prefix desktop run package -- --win msi --x64 --config.directories.output=managed "${flags[@]}"
+            npm --prefix desktop run package -- --win msi --x64 --config.directories.output=managed
           elif [[ "$RUNNER_OS" == Linux ]]; then
             npm --prefix desktop run package -- --linux deb --x64 --config.directories.output=managed
           fi
@@ -112,15 +104,8 @@ jobs:
           if [[ "$RUNNER_OS" != macOS ]]; then
             cp desktop/managed/Cinny-* desktop/release/
           fi
-      - name: Verify Authenticode signatures
-        if: env.SIGN_PLATFORM == 'true' && runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Get-ChildItem desktop/release/*.exe, desktop/release/*.msi | ForEach-Object {
-            if ((Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid') { throw "Invalid signature on $_" }
-          }
       - name: Verify macOS signing and notarization
-        if: env.SIGN_PLATFORM == 'true' && runner.os == 'macOS'
+        if: env.SIGN_MACOS == 'true'
         run: |
           codesign --verify --deep --strict desktop/release/mac-universal/Cinny.app
           xcrun stapler validate desktop/release/mac-universal/Cinny.app
@@ -139,6 +124,35 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 3
+
+  store:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: npm ci --prefix desktop
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: desktop-build
+      - name: Build Microsoft Store packages
+        env:
+          CINNY_STORE_IDENTITY_NAME: ${{ vars.CINNY_STORE_IDENTITY_NAME }}
+          CINNY_STORE_PUBLISHER: ${{ vars.CINNY_STORE_PUBLISHER }}
+          CINNY_STORE_PUBLISHER_DISPLAY_NAME: ${{ vars.CINNY_STORE_PUBLISHER_DISPLAY_NAME }}
+        run: npm --prefix desktop run package:store
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: microsoft-store
+          path: desktop/release/store/*.msix
+          if-no-files-found: error
+          compression-level: 0
 
   verify:
     needs: package
@@ -193,3 +207,44 @@ jobs:
           sha256sum --check desktop-SHA256SUMS
           gh release upload "$RELEASE_TAG" Cinny-* desktop-SHA256SUMS *.sig
           gh release upload "$RELEASE_TAG" latest*.yml
+
+  submit-store:
+    needs: [store, publish]
+    if: >-
+      github.event_name == 'release' && !github.event.release.prerelease &&
+      (vars.CINNY_STORE_SUBMISSION == 'draft' || vars.CINNY_STORE_SUBMISSION == 'automatic')
+    runs-on: windows-latest
+    concurrency: microsoft-store-submission
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: microsoft-store
+          path: store-packages
+      - name: Bundle x64 and ARM64 packages
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $expected = "Cinny-$version-win-x64.msix", "Cinny-$version-win-arm64.msix"
+          $files = (Get-ChildItem -LiteralPath store-packages -File).Name
+          if (Compare-Object $expected $files) { throw 'Unexpected or missing Store packages' }
+          $sdk = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\makeappx.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          & $sdk.FullName bundle /d store-packages /p Cinny.msixbundle /bv "$version.0"
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0
+        with:
+          version: v0.4.5
+      - name: Submit Microsoft Store update
+        shell: pwsh
+        env:
+          CINNY_STORE_SUBMISSION: ${{ vars.CINNY_STORE_SUBMISSION }}
+          CINNY_STORE_PRODUCT_ID: ${{ vars.CINNY_STORE_PRODUCT_ID }}
+          CINNY_STORE_IDENTITY_NAME: ${{ vars.CINNY_STORE_IDENTITY_NAME }}
+          AZURE_AD_TENANT_ID: ${{ secrets.AZURE_AD_TENANT_ID }}
+          AZURE_AD_APPLICATION_CLIENT_ID: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+          AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+          SELLER_ID: ${{ secrets.SELLER_ID }}
+        run: ./desktop/scripts/submit-store.ps1 -Bundle ./Cinny.msixbundle

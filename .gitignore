@@ -1,6 +1,7 @@
 experiment
 dist
 desktop/release/
+desktop/build/appx/
 node_modules
 devAssets
 

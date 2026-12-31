@@ -8,6 +8,7 @@ import {
   net,
   powerMonitor,
   protocol,
+  shell,
   Tray,
 } from 'electron';
 import { existsSync } from 'node:fs';
@@ -22,7 +23,7 @@ import { createWindowLifecycle } from './window-lifecycle.js';
 
 const devUrl = !app.isPackaged && process.env.CINNY_DEV_URL;
 
-if (process.platform === 'win32') app.setAppUserModelId(APP_ID);
+if (process.platform === 'win32' && !process.windowsStore) app.setAppUserModelId(APP_ID);
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -39,12 +40,14 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 async function startUpdater(window: BrowserWindow) {
-  if (!app.isPackaged || (process.platform === 'linux' && !process.env.APPIMAGE)) return;
+  if (!app.isPackaged || process.windowsStore) return;
+  if (process.platform === 'linux' && !process.env.APPIMAGE) return;
   const { cinnyUpdates } = createRequire(import.meta.url)('../package.json');
   if (!cinnyUpdates || !existsSync(join(process.resourcesPath, 'app-update.yml'))) return;
 
   const { checkForUpdates } = await import('./updater.js');
   const { default: updater } = await import('electron-updater');
+  const manual = process.platform === 'darwin' && cinnyUpdates.manualDownload;
   await checkForUpdates(
     updater.autoUpdater,
     cinnyUpdates,
@@ -53,9 +56,10 @@ async function startUpdater(window: BrowserWindow) {
       const { response } = await dialog.showMessageBox(window, {
         type: 'question',
         message: `Cinny ${version} is available.`,
-        detail:
-          'Download and install the update now? Cinny will restart when the download finishes.',
-        buttons: ['Later', 'Update and restart'],
+        detail: manual
+          ? 'Cinny will download the disk image and show it in Finder. Quit Cinny before installing the update.'
+          : 'Download and install the update now? Cinny will restart when the download finishes.',
+        buttons: ['Later', manual ? 'Download Update' : 'Update and restart'],
         defaultId: 0,
         cancelId: 0,
       });
@@ -66,11 +70,14 @@ async function startUpdater(window: BrowserWindow) {
       if (approved && !window.isDestroyed()) {
         dialog.showMessageBox(window, {
           type: 'error',
-          message: 'Cinny could not install the update.',
+          message: manual
+            ? 'Cinny could not download the update.'
+            : 'Cinny could not install the update.',
           detail: 'You can keep using this version and try again next time you start Cinny.',
         });
       }
-    }
+    },
+    manual ? { directory: app.getPath('downloads'), reveal: shell.showItemInFolder } : undefined
   );
 }
 

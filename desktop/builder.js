@@ -1,7 +1,7 @@
 import { createPublicKey } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { env } from 'node:process';
+import { env, platform } from 'node:process';
 import { APP_ID } from './dist/protocol.js';
 
 const { version, description, author, license } = JSON.parse(
@@ -9,6 +9,7 @@ const { version, description, author, license } = JSON.parse(
 );
 
 const updateUrl = 'https://github.com/cinnyapp/cinny/releases/latest/download/';
+const adHoc = platform === 'darwin' && !env.CSC_LINK && !env.CSC_NAME;
 const keyPath = env.CINNY_UPDATE_PUBLIC_KEY;
 const pem = keyPath && readFileSync(resolve(import.meta.dirname, '..', keyPath), 'utf8');
 const key = pem?.startsWith('-----BEGIN PUBLIC KEY-----') && createPublicKey(pem);
@@ -25,7 +26,11 @@ export default {
     license,
     homepage: 'https://cinny.in',
     ...(key && {
-      cinnyUpdates: { url: updateUrl, publicKey: key.export({ format: 'pem', type: 'spki' }) },
+      cinnyUpdates: {
+        url: updateUrl,
+        publicKey: key.export({ format: 'pem', type: 'spki' }),
+        manualDownload: adHoc,
+      },
     }),
   },
   publish: key ? { provider: 'generic', url: updateUrl } : null,
@@ -46,7 +51,22 @@ export default {
     ],
   },
   nsis: { buildUniversalInstaller: false },
+  appx: {
+    artifactName: `Cinny-${version}-win-\${arch}.msix`,
+    applicationId: 'Cinny',
+    identityName: env.CINNY_STORE_IDENTITY_NAME,
+    publisher: env.CINNY_STORE_PUBLISHER,
+    publisherDisplayName: env.CINNY_STORE_PUBLISHER_DISPLAY_NAME,
+    minVersion: '10.0.17763.0',
+    capabilities: ['internetClient', 'microphone', 'webcam'],
+  },
   mac: {
+    ...(adHoc && {
+      identity: '-',
+      notarize: false,
+      entitlements: 'build/entitlements.mac.adhoc.plist',
+      entitlementsInherit: 'build/entitlements.mac.adhoc.plist',
+    }),
     extraResources: ['build/trayTemplate.png', 'build/trayTemplate@2x.png'],
     category: 'public.app-category.social-networking',
     target: [

@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
-import { generateKeyPairSync, sign } from 'node:crypto';
+import { generateKeyPairSync, hash, sign } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { arch } from 'node:process';
+import { Readable } from 'node:stream';
 import { test } from 'node:test';
+import { ElectronHttpExecutor } from 'electron-updater/out/electronHttpExecutor.js';
 import { checkForUpdates } from '../dist/updater.js';
 
 const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -41,7 +46,7 @@ function fixture({
       events.push(['install', silent, restart]);
     },
   });
-  const run = (accept) =>
+  const run = (accept, manual) =>
     checkForUpdates(
       updater,
       feed,
@@ -49,7 +54,8 @@ function fixture({
         events.push(['confirm', version]);
         return accept;
       },
-      () => events.push('error')
+      () => events.push('error'),
+      manual
     );
   return { updater, events, run };
 }
@@ -103,6 +109,74 @@ test('does nothing when current and never downloads after a decline', async () =
 
 test('downloads only after approval and requests an immediate restart', async () => {
   const { run, events } = fixture();
+  await run(true);
+  assert.deepEqual(events, ['check', ['confirm', '5.0.4'], 'download', ['install', true, true]]);
+});
+
+function macUpdate(t, { includeDmg = true, body = 'disk image' } = {}) {
+  const digest = hash('sha512', 'disk image', 'base64');
+  const metadata =
+    manifest.replace(target, 'mac-universal.zip') +
+    (includeDmg ? `  - url: Cinny-5.0.4-mac-universal.dmg\n    sha512: ${digest}\n` : '');
+  const sig = sign(null, Buffer.from(metadata), privateKey).toString('base64');
+  const { run, events } = fixture({ metadata, sig, platform: 'darwin' });
+  const directory = mkdtempSync(join(tmpdir(), 'cinny-download-'));
+  t.after(() => rmSync(directory, { recursive: true }));
+  const manual = { directory, reveal: (path) => events.push(['reveal', path]) };
+  t.mock.method(ElectronHttpExecutor.prototype, 'createRequest', ({ path }, respond) =>
+    Object.assign(new EventEmitter(), {
+      end() {
+        events.push(path);
+        respond(
+          Object.assign(Readable.from([Buffer.from(body)]), { statusCode: 200, headers: {} })
+        );
+      },
+    })
+  );
+  return { run, events, manual };
+}
+
+test('manual macOS updates require a signed DMG entry before prompting', async (t) => {
+  const { run, events, manual } = macUpdate(t, { includeDmg: false });
+  await run(true, manual);
+  assert.deepEqual(events, ['check', 'error']);
+});
+
+test('rejects a modified DMG and removes the partial download', async (t) => {
+  const { run, events, manual } = macUpdate(t, { body: 'modified' });
+  await run(true, manual);
+  assert.deepEqual(events, [
+    'check',
+    ['confirm', '5.0.4'],
+    '/Cinny-5.0.4-mac-universal.dmg',
+    'error',
+  ]);
+  assert.deepEqual(readdirSync(manual.directory), []);
+});
+
+test('declining a manual macOS update leaves Downloads untouched', async (t) => {
+  const { run, events, manual } = macUpdate(t);
+  await run(false, manual);
+  assert.deepEqual(events, ['check', ['confirm', '5.0.4']]);
+  assert.deepEqual(readdirSync(manual.directory), []);
+});
+
+test('reveals the verified macOS disk image without restarting', async (t) => {
+  const { run, events, manual } = macUpdate(t);
+  await run(true, manual);
+  const [folder] = readdirSync(manual.directory);
+  const dmg = join(manual.directory, folder, 'Cinny.dmg');
+  assert.equal(readFileSync(dmg, 'utf8'), 'disk image');
+  assert.deepEqual(events, [
+    'check',
+    ['confirm', '5.0.4'],
+    '/Cinny-5.0.4-mac-universal.dmg',
+    ['reveal', dmg],
+  ]);
+});
+
+test('Developer ID builds still install the macOS ZIP and restart', async (t) => {
+  const { run, events } = macUpdate(t);
   await run(true);
   assert.deepEqual(events, ['check', ['confirm', '5.0.4'], 'download', ['install', true, true]]);
 });

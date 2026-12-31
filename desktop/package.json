@@ -5,7 +5,8 @@
   "type": "module",
   "main": "dist/main.js",
   "scripts": {
-    "package": "electron-builder --config builder.js --publish never"
+    "package": "electron-builder --config builder.js --publish never",
+    "package:store": "powershell -NoProfile -File scripts/store.ps1"
   },
   "devDependencies": {
     "electron": "45.8.2",
