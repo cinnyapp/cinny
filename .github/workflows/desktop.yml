@@ -3,6 +3,11 @@ name: Desktop
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      rehearsal:
+        description: Rehearse direct downloads and updates with temporary keys and skip both stores
+        type: boolean
+        default: true
   release:
     types: [published]
 
@@ -30,7 +35,7 @@ jobs:
             test "$RELEASE_TAG" = "v$(node -p "require('./package.json').version")"
             test -n "$UPDATE_KEY"
             printf '%s\n' "$UPDATE_KEY" > desktop/update.pub
-          else
+          elif [[ "${{ inputs.rehearsal }}" != true ]]; then
             openssl genpkey -algorithm ED25519 | openssl pkey -pubout > desktop/update.pub
           fi
       - run: npm ci
@@ -99,8 +104,20 @@ jobs:
           elif [[ "$RUNNER_OS" == Linux ]]; then
             npm --prefix desktop run package -- --linux deb --x64 --config.directories.output=managed
           fi
+          if [[ "${{ inputs.rehearsal }}" == true ]]; then
+            rehearsal_key=$(node --input-type=module -e "
+              import { generateKeyPairSync } from 'node:crypto';
+              import { writeFileSync } from 'node:fs';
+              const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+              writeFileSync('desktop/update.pub', publicKey.export({ type: 'spki', format: 'pem' }));
+              process.stdout.write(privateKey.export({ type: 'pkcs8', format: 'pem' }));
+            ")
+          fi
           export CINNY_UPDATE_PUBLIC_KEY=desktop/update.pub
           npm --prefix desktop run package -- "${flags[@]}"
+          if [[ "${{ inputs.rehearsal }}" == true ]]; then
+            printf '%s\n' "$rehearsal_key" | node desktop/tests/packaged-release.mjs
+          fi
           if [[ "$RUNNER_OS" != macOS ]]; then
             cp desktop/managed/Cinny-* desktop/release/
           fi
@@ -127,7 +144,7 @@ jobs:
 
   store:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && !inputs.rehearsal
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -156,8 +173,11 @@ jobs:
 
   mac-app-store:
     needs: build
+    outputs:
+      build_version: ${{ steps.verify.outputs.build_version }}
+      bundle_id: ${{ steps.verify.outputs.bundle_id }}
     if: >-
-      vars.CINNY_MAC_STORE_BUILD == 'true' &&
+      vars.CINNY_MAC_STORE_BUILD == 'true' && !inputs.rehearsal &&
       ((github.event_name == 'release' && !github.event.release.prerelease) ||
        (github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)))
     runs-on: macos-latest
@@ -191,6 +211,7 @@ jobs:
           unset MAS_PROVISIONING_PROFILE
           npm --prefix desktop run package:mas
       - name: Verify Mac App Store package
+        id: verify
         shell: bash
         run: |
           app=desktop/release/mas-universal/Cinny.app
@@ -201,6 +222,15 @@ jobs:
           codesign -d --entitlements - --xml "$app" > "$RUNNER_TEMP/entitlements.plist"
           test "$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")" = true
           pkgutil --check-signature desktop/release/mas-universal/*.pkg
+          info="$app/Contents/Info.plist"
+          version="$(plutil -extract CFBundleShortVersionString raw "$info")"
+          build_version="$(plutil -extract CFBundleVersion raw "$info")"
+          bundle_id="$(plutil -extract CFBundleIdentifier raw "$info")"
+          test "$version" = "$(node -p "require('./package.json').version")"
+          test "$build_version" = "$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT"
+          test "$bundle_id" = "$(node -p "require('./desktop/dist/protocol.js').APP_ID")"
+          echo "build_version=$build_version" >> "$GITHUB_OUTPUT"
+          echo "bundle_id=$bundle_id" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: mac-app-store
@@ -226,11 +256,22 @@ jobs:
           merge-multiple: true
           path: artifacts
       - name: Validate packages and sign release metadata
+        if: ${{ !inputs.rehearsal }}
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           CINNY_UPDATE_PUBLIC_KEY: ${{ vars.CINNY_UPDATE_PUBLIC_KEY }}
           CINNY_UPDATE_PRIVATE_KEY: ${{ github.event_name == 'release' && secrets.CINNY_UPDATE_PRIVATE_KEY || '' }}
         run: node desktop/scripts/release.mjs
+      - name: Rehearse signing and verify the complete release
+        if: inputs.rehearsal
+        run: |
+          export RELEASE_TAG="v$(node -p "require('./package.json').version")"
+          CINNY_UPDATE_PRIVATE_KEY=$(openssl genpkey -algorithm ED25519)
+          CINNY_UPDATE_PUBLIC_KEY=$(printf '%s\n' "$CINNY_UPDATE_PRIVATE_KEY" | openssl pkey -pubout)
+          export CINNY_UPDATE_PRIVATE_KEY CINNY_UPDATE_PUBLIC_KEY
+          node desktop/scripts/release.mjs
+          cd artifacts
+          sha256sum --check desktop-SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name == 'release'
         with:
@@ -302,3 +343,33 @@ jobs:
           AZURE_AD_APPLICATION_SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
           SELLER_ID: ${{ secrets.SELLER_ID }}
         run: ./desktop/scripts/submit-store.ps1 -Bundle ./Cinny.msixbundle
+
+  submit-mac-store:
+    needs: [mac-app-store, publish]
+    if: >-
+      github.event_name == 'release' && !github.event.release.prerelease &&
+      (vars.CINNY_MAC_STORE_SUBMISSION == 'draft' || vars.CINNY_MAC_STORE_SUBMISSION == 'automatic')
+    runs-on: macos-latest
+    timeout-minutes: 75
+    concurrency: mac-app-store-submission
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: mac-app-store
+          path: mac-store-package
+      - name: Submit Mac App Store package
+        env:
+          CINNY_MAC_STORE_SUBMISSION: ${{ vars.CINNY_MAC_STORE_SUBMISSION }}
+          MAS_BUILD_VERSION: ${{ needs.mac-app-store.outputs.build_version }}
+          MAS_BUNDLE_ID: ${{ needs.mac-app-store.outputs.bundle_id }}
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: node desktop/scripts/submit-mac-store.mjs
