@@ -11,6 +11,7 @@ import { ReactNode, useCallback, useEffect, useMemo } from 'react';
 import { getLogin, GetLoginOK } from 'neurone/lib/api/matrix/client/v3/login';
 import { postRegister } from 'neurone/lib/api/matrix/client/v3/register';
 import { MatrixErrorData, parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
+import { getAuthMetadata, GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useAutoDiscoveryInfo } from '../hooks/useAutoDiscoveryInfo';
 import { promiseFulfilledResult } from '../utils/common';
@@ -39,8 +40,12 @@ export function AuthFlowsLoader({ fallback, error, children }: AuthFlowsLoaderPr
       const loginEndpoint = getLogin({});
       const registerEndpoint = postRegister({});
 
-      const [loginResponse, registerResponse] = (
-        await Promise.allSettled([requestJSON(loginEndpoint), requestJSON(registerEndpoint)])
+      const [loginResponse, registerResponse, authMetadataResponse] = (
+        await Promise.allSettled([
+          requestJSON(loginEndpoint),
+          requestJSON(registerEndpoint),
+          getJSONRequest(baseUrl)(getAuthMetadata({})),
+        ])
       ).map(promiseFulfilledResult);
 
       let registerFlows: RegisterFlowsResponse = { status: RegisterFlowStatus.InvalidRequest };
@@ -61,13 +66,19 @@ export function AuthFlowsLoader({ fallback, error, children }: AuthFlowsLoaderPr
         throw new Error(`Failed to load auth flow! ${printMatrixError(loginError)}`);
       }
 
+      let authMetadata: GetAuthMetadataOK | undefined;
+      if (authMetadataResponse) {
+        [, authMetadata] = await parseMatrixResp<GetAuthMetadataOK>(authMetadataResponse);
+      }
+
       const authFlows: AuthFlows = {
         loginFlows,
         registerFlows,
+        authMetadata,
       };
 
       return authFlows;
-    }, [requestJSON])
+    }, [requestJSON, baseUrl])
   );
 
   useEffect(() => {
