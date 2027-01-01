@@ -105,14 +105,30 @@ export const getLastActiveUserId = (): string | undefined => {
   return userId;
 };
 
-export const userHasSession = (userId: string): boolean => {
-  const sessions = getLocalStorageItem<Sessions>(CLIENT_SESSIONS_STORE_KEY, []);
+export const getStoredSessions = (): Sessions =>
+  getLocalStorageItem<Sessions>(CLIENT_SESSIONS_STORE_KEY, []);
 
-  return sessions.some((s) => s.userId === userId);
+export const getStoredSession = (userId: string): Session | undefined =>
+  getStoredSessions().find((session) => session.userId === userId);
+
+export const userHasSession = (userId: string): boolean => getStoredSession(userId) !== undefined;
+
+export const updateSessionTokens = (
+  userId: string,
+  tokens: Pick<Session, 'accessToken' | 'refreshToken' | 'expiresInMs'>
+): void => {
+  const sessions = getStoredSessions();
+  const session = sessions.find((s) => s.userId === userId);
+  if (!session) return;
+
+  session.accessToken = tokens.accessToken;
+  if (tokens.refreshToken !== undefined) session.refreshToken = tokens.refreshToken;
+  if (tokens.expiresInMs !== undefined) session.expiresInMs = tokens.expiresInMs;
+  setLocalStorageItem(CLIENT_SESSIONS_STORE_KEY, sessions);
 };
 
 export const removeSession = (session: Session): void => {
-  const sessions = getLocalStorageItem<Sessions>(CLIENT_SESSIONS_STORE_KEY, []);
+  const sessions = getStoredSessions();
 
   const newSessions = sessions.filter((s) => s.userId !== session.userId);
 

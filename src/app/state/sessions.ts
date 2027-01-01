@@ -13,18 +13,18 @@ import {
   CLIENT_SESSIONS_STORE_KEY,
   getFallbackSession,
   getLastActiveUserId,
+  getStoredSessions,
   removeFallbackSession,
   Session,
   Sessions,
   userHasSession,
 } from '../../client/sessions';
-import { getLocalStorageItem, setLocalStorageItem } from '../../client/localStorage';
+import { setLocalStorageItem } from '../../client/localStorage';
 
 const baseSessionsAtom = atomWithLocalStorage<Sessions>(
   CLIENT_SESSIONS_STORE_KEY,
   (key) => {
-    const defaultSessions: Sessions = [];
-    const sessions = getLocalStorageItem(key, defaultSessions);
+    const sessions = getStoredSessions();
 
     // Before multi account support session was stored
     // as multiple item in local storage.
@@ -49,9 +49,9 @@ export type SessionsAction = {
 
 export const sessionsAtom = atom<Sessions, [SessionsAction], undefined>(
   (get) => get(baseSessionsAtom),
-  (get, set, action) => {
+  (_, set, action) => {
     if (action.type === 'PUT') {
-      const sessions = [...get(baseSessionsAtom)];
+      const sessions = getStoredSessions();
       const sessionIndex = sessions.findIndex(
         (session) => session.userId === action.session.userId
       );
