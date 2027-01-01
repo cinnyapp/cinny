@@ -10,6 +10,7 @@ Please see LICENSE file in root of repository for full details.
 import React, { useMemo } from 'react';
 import { Box, Text, color } from 'folds';
 import { Link, useSearchParams } from 'react-router-dom';
+import { LoginFlow } from 'neurone/lib/api/types';
 import { useAuthFlows } from '../../../hooks/useAuthFlows';
 import { useAuthServer } from '../../../hooks/useAuthServer';
 import { useParsedLoginFlows } from '../../../hooks/useParsedLoginFlows';
@@ -21,6 +22,7 @@ import { getLoginPath, getRegisterPath, withSearchParam } from '../../pathUtils'
 import { usePathWithOrigin } from '../../../hooks/usePathWithOrigin';
 import { LoginPathSearchParams } from '../../paths';
 import { useClientConfig } from '../../../hooks/useClientConfig';
+import { OAuth } from '../OAuth';
 
 const getLoginTokenSearchParam = () => {
   // when using hasRouter query params in existing route
@@ -42,10 +44,12 @@ const useLoginSearchParams = (searchParams: URLSearchParams): LoginPathSearchPar
     [searchParams]
   );
 
+const FALLBACK_FLOW: LoginFlow[] = [];
+
 export function Login() {
   const server = useAuthServer();
   const { hashRouter } = useClientConfig();
-  const { loginFlows } = useAuthFlows();
+  const { loginFlows, authMetadata } = useAuthFlows();
   const [searchParams] = useSearchParams();
   const loginSearchParams = useLoginSearchParams(searchParams);
   const ssoRedirectUrl = usePathWithOrigin(getLoginPath(server));
@@ -60,7 +64,7 @@ export function Login() {
     );
   }
 
-  const parsedFlows = useParsedLoginFlows(loginFlows.flows ?? []);
+  const parsedFlows = useParsedLoginFlows(loginFlows.flows ?? FALLBACK_FLOW);
 
   return (
     <Box direction="Column" gap="500">
@@ -70,33 +74,40 @@ export function Login() {
       {parsedFlows.token && loginSearchParams.loginToken && (
         <TokenLogin token={loginSearchParams.loginToken} />
       )}
-      {parsedFlows.password && (
+
+      {authMetadata ? (
+        <OAuth authMetadata={authMetadata} redirectUrl={ssoRedirectUrl} />
+      ) : (
         <>
-          <PasswordLoginForm
-            defaultUsername={loginSearchParams.username}
-            defaultEmail={loginSearchParams.email}
-          />
-          <span data-spacing-node />
-          {parsedFlows.sso && <OrDivider />}
-        </>
-      )}
-      {parsedFlows.sso && (
-        <>
-          <SSOLogin
-            providers={parsedFlows.sso.identity_providers}
-            redirectUrl={ssoRedirectUrl}
-            action="login"
-            saveScreenSpace={parsedFlows.password !== undefined}
-          />
-          <span data-spacing-node />
-        </>
-      )}
-      {!parsedFlows.password && !parsedFlows.sso && (
-        <>
-          <Text style={{ color: color.Critical.Main }}>
-            {`This client does not support login on "${server}" homeserver. Password and SSO based login method not found.`}
-          </Text>
-          <span data-spacing-node />
+          {parsedFlows.password && (
+            <>
+              <PasswordLoginForm
+                defaultUsername={loginSearchParams.username}
+                defaultEmail={loginSearchParams.email}
+              />
+              <span data-spacing-node />
+              {parsedFlows.sso && <OrDivider />}
+            </>
+          )}
+          {parsedFlows.sso && (
+            <>
+              <SSOLogin
+                providers={parsedFlows.sso.identity_providers}
+                redirectUrl={ssoRedirectUrl}
+                action="login"
+                saveScreenSpace={parsedFlows.password !== undefined}
+              />
+              <span data-spacing-node />
+            </>
+          )}
+          {!parsedFlows.password && !parsedFlows.sso && (
+            <>
+              <Text style={{ color: color.Critical.Main }}>
+                {`This client does not support login on "${server}" homeserver. Password and SSO based login method not found.`}
+              </Text>
+              <span data-spacing-node />
+            </>
+          )}
         </>
       )}
       <Text size="T300" align="Center">

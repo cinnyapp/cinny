@@ -11,10 +11,9 @@ import { ReactNode, useCallback, useEffect, useMemo } from 'react';
 import { getLogin, GetLoginOK } from 'neurone/lib/api/matrix/client/v3/login';
 import { postRegister } from 'neurone/lib/api/matrix/client/v3/register';
 import { MatrixErrorData, parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
-import { getAuthMetadata, GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
+import { discoverOAuth } from '../../client/oauth/discovery';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useAutoDiscoveryInfo } from '../hooks/useAutoDiscoveryInfo';
-import { promiseFulfilledResult } from '../utils/common';
 import {
   AuthFlows,
   RegisterFlowStatus,
@@ -37,48 +36,30 @@ export function AuthFlowsLoader({ fallback, error, children }: AuthFlowsLoaderPr
 
   const [state, load] = useAsyncCallback(
     useCallback(async () => {
-      const loginEndpoint = getLogin({});
-      const registerEndpoint = postRegister({});
+      const [login, register, metadata] = await Promise.allSettled([
+        requestJSON(getLogin({})).then(parseMatrixResp<GetLoginOK>),
+        requestJSON(postRegister({})).then(
+          parseMatrixResp<undefined, AuthResponse | MatrixErrorData>
+        ),
+        discoverOAuth(requestJSON),
+      ]);
 
-      const [loginResponse, registerResponse, authMetadataResponse] = (
-        await Promise.allSettled([
-          requestJSON(loginEndpoint),
-          requestJSON(registerEndpoint),
-          getJSONRequest(baseUrl)(getAuthMetadata({})),
-        ])
-      ).map(promiseFulfilledResult);
-
-      let registerFlows: RegisterFlowsResponse = { status: RegisterFlowStatus.InvalidRequest };
-      const [registerError] =
-        typeof registerResponse === 'object'
-          ? await parseMatrixResp<undefined, AuthResponse | MatrixErrorData>(registerResponse)
-          : [];
-
-      if (registerError) {
-        registerFlows = parseRegisterErrResp(registerError);
-      }
-
-      if (!loginResponse) {
+      const authMetadata = metadata.status === 'fulfilled' ? metadata.value : undefined;
+      const [loginError, loginFlows] = login.status === 'fulfilled' ? login.value : [];
+      if (!authMetadata && !loginFlows) {
+        if (loginError) {
+          throw new Error(`Failed to load auth flow! ${printMatrixError(loginError)}`);
+        }
         throw new Error('Missing auth flow!');
       }
-      const [loginError, loginFlows] = await parseMatrixResp<GetLoginOK>(loginResponse);
-      if (loginError) {
-        throw new Error(`Failed to load auth flow! ${printMatrixError(loginError)}`);
-      }
 
-      let authMetadata: GetAuthMetadataOK | undefined;
-      if (authMetadataResponse) {
-        [, authMetadata] = await parseMatrixResp<GetAuthMetadataOK>(authMetadataResponse);
-      }
+      const [registerError] = register.status === 'fulfilled' ? register.value : [];
+      const registerFlows: RegisterFlowsResponse = registerError
+        ? parseRegisterErrResp(registerError)
+        : { status: RegisterFlowStatus.InvalidRequest };
 
-      const authFlows: AuthFlows = {
-        loginFlows,
-        registerFlows,
-        authMetadata,
-      };
-
-      return authFlows;
-    }, [requestJSON, baseUrl])
+      return { loginFlows: loginFlows ?? { flows: [] }, registerFlows, authMetadata };
+    }, [requestJSON])
   );
 
   useEffect(() => {
