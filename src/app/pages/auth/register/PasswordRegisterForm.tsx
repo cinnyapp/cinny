@@ -310,7 +310,7 @@ export function PasswordRegisterForm({
                   <FieldError
                     message={
                       registerError.message ??
-                      'Weak Password. Password rejected by server please choosing more strong Password.'
+                      'Weak password. The server rejected the password; please choose a stronger password.'
                     }
                   />
                 )}
@@ -318,7 +318,7 @@ export function PasswordRegisterForm({
                   <FieldError
                     message={
                       registerError.message ??
-                      'Short Password. Password rejected by server please choosing more long Password.'
+                      'Short password. The server rejected the password; please choose a longer password.'
                     }
                   />
                 )}
@@ -379,7 +379,7 @@ export function PasswordRegisterForm({
           <Box alignItems="Center" gap="200">
             <Checkbox name="termsInput" size="300" variant="Primary" required />
             <Text size="T300">
-              I accept server{' '}
+              I accept the server’s{' '}
               <a href={termUrl} target="_blank" rel="noreferrer">
                 Terms and Conditions
               </a>
@@ -388,7 +388,7 @@ export function PasswordRegisterForm({
           </Box>
         )}
         {registerError?.error === RegisterError.RateLimited && (
-          <FieldError message="Failed to register. Your register request has been rate-limited by server, Please try after some time." />
+          <FieldError message="Failed to register. Your registration request has been rate-limited by the server. Please try again later." />
         )}
         {registerError?.error === RegisterError.Forbidden && (
           <FieldError message="Failed to register. The homeserver does not permit registration." />

@@ -184,7 +184,7 @@ export function EmailStageDialog({
     return (
       <EmailErrorDialog
         title="Provide Email"
-        message="Please provide email to send verification request."
+        message="Please provide an email address to send a verification request."
         onRetry={handleEmailSubmit}
         onCancel={onCancel}
       />

@@ -105,7 +105,7 @@ export function About({ requestClose }: AboutProps) {
                 >
                   <SettingTile
                     title="Clear Cache & Reload"
-                    description="Clear all your locally stored data and reload from server."
+                    description="Clear all your locally stored data and reload from the server."
                     after={
                       <Button
                         onClick={handleClearCache}

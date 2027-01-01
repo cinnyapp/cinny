@@ -420,7 +420,7 @@ export const RoomPinMenu = forwardRef<HTMLDivElement, RoomPinMenuProps>(({ reque
                       No Pinned Messages
                     </Text>
                     <Text size="T400" align="Center">
-                      Users with sufficient power level can pin a messages from its context menu.
+                      Users with a sufficient power level can pin messages from the context menu.
                     </Text>
                   </Box>
                 </Box>

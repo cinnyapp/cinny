@@ -217,7 +217,7 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
                     Failed to logout devices! Please try again.{' '}
                     {deleteError instanceof Error
                       ? deleteError.message
-                      : deleteMatrixError?.data.error ?? 'Unkonwn Error'}
+                      : deleteMatrixError?.data.error ?? 'Unknown Error'}
                   </b>
                 </Text>
               ) : (

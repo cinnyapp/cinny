@@ -29,7 +29,7 @@ export function FeatureCheck({ children }: { children: ReactNode }) {
               <Text>Missing Browser Feature</Text>
               <Text size="T300" priority="400">
                 No IndexedDB support found. This application requires IndexedDB to store session
-                data locally. Please make sure your browser support IndexedDB and have it enabled.
+                data locally. Please make sure your browser supports IndexedDB and has it enabled.
               </Text>
               <Text size="T200">
                 <a

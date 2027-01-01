@@ -94,7 +94,7 @@ export function Login() {
       {!parsedFlows.password && !parsedFlows.sso && (
         <>
           <Text style={{ color: color.Critical.Main }}>
-            {`This client does not support login on "${server}" homeserver. Password and SSO based login method not found.`}
+            {`This client does not support login on the "${server}" homeserver. No password- or SSO-based login methods were found.`}
           </Text>
           <span data-spacing-node />
         </>
