@@ -7,69 +7,49 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import { Box, Button, Text } from 'folds';
+import { Box, Button, Spinner, Text } from 'folds';
 import { GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import React, { useCallback } from 'react';
-import { useAutoDiscoveryInfo } from '../../hooks/useAutoDiscoveryInfo';
+import { registerClient } from '../../../client/oauth/registration';
+import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
+import { getOriginBaseUrl } from '../pathUtils';
+import { FieldError } from './FiledError';
 
 type OAuthProps = {
   authMetadata: GetAuthMetadataOK;
-  redirectUrl: string;
 };
-export function OAuth({ authMetadata, redirectUrl }: OAuthProps) {
-  const discovery = useAutoDiscoveryInfo();
-  const baseUrl = discovery['m.homeserver'].base_url;
-
-  const handleContinue = useCallback(async () => {
-    const registrationEndpoint = authMetadata.registration_endpoint;
-
-    const clientUri = window.location.origin;
-
-    const registrationPayload = {
-      application_type: 'web',
-      client_name: 'Cinny',
-      client_uri: clientUri,
-      grant_types: ['authorization_code', 'refresh_token'],
-      redirect_uris: [redirectUrl],
-      response_types: ['code'],
-      token_endpoint_auth_method: 'none',
-    };
-
-    const response = await fetch(registrationEndpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(registrationPayload),
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.text();
-      throw new Error(`Client registration failed (${response.status}): ${errorBody}`);
-    }
-
-    const registrationResult = await response.json();
-
-    const clientId = registrationResult.client_id;
-
-    if (!clientId) {
-      throw new Error('Server did not return a client_id');
-    }
-  }, [authMetadata, redirectUrl]);
+export function OAuth({ authMetadata }: OAuthProps) {
+  const [state, register] = useAsyncCallback(
+    useCallback(
+      () => registerClient(authMetadata.registration_endpoint, getOriginBaseUrl()),
+      [authMetadata.registration_endpoint]
+    )
+  );
+  const loading = state.status === AsyncStatus.Loading;
 
   return (
-    <Box justifyContent="Center" gap="600" wrap="Wrap">
+    <Box direction="Column" gap="300">
+      {state.status === AsyncStatus.Error && (
+        <FieldError
+          message={
+            state.error instanceof Error ? state.error.message : 'Client registration failed.'
+          }
+        />
+      )}
       <Button
-        style={{ width: '100%' }}
-        onClick={handleContinue}
+        disabled={loading}
+        onClick={() => register().catch(() => undefined)}
         size="500"
         variant="Primary"
         fill="Solid"
       >
-        <Text align="Center" size="B500" truncate>
-          Continue
-        </Text>
+        {loading ? (
+          <Spinner variant="Primary" fill="Solid" size="200" />
+        ) : (
+          <Text align="Center" size="B500" truncate>
+            Continue
+          </Text>
+        )}
       </Button>
     </Box>
   );

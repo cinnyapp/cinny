@@ -76,7 +76,7 @@ export function Login() {
       )}
 
       {authMetadata ? (
-        <OAuth authMetadata={authMetadata} redirectUrl={ssoRedirectUrl} />
+        <OAuth authMetadata={authMetadata} />
       ) : (
         <>
           {parsedFlows.password && (
