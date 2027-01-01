@@ -1,6 +1,20 @@
 import { GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import { registerClient } from './registration';
 
+export const PENDING_OAUTH_KEY = 'oauth-pending';
+
+export type PendingOAuth = {
+  state: string;
+  verifier: string;
+  deviceId: string;
+  clientId: string;
+  baseUrl: string;
+  issuer: string;
+  tokenEndpoint: string;
+  revocationEndpoint: string;
+  expiresAt: number;
+};
+
 const base64Url = (bytes: Uint8Array): string =>
   btoa(String.fromCharCode(...bytes))
     .replaceAll('+', '-')
@@ -36,18 +50,18 @@ export async function authorize(
     url.searchParams.set('prompt', 'create');
   }
 
-  sessionStorage.setItem(
-    'oauth-pending',
-    JSON.stringify({
-      state,
-      verifier,
-      deviceId,
-      clientId,
-      baseUrl,
-      issuer: metadata.issuer,
-      expiresAt: Date.now() + 10 * 60 * 1000,
-    })
-  );
+  const pending: PendingOAuth = {
+    state,
+    verifier,
+    deviceId,
+    clientId,
+    baseUrl,
+    issuer: metadata.issuer,
+    tokenEndpoint: metadata.token_endpoint,
+    revocationEndpoint: metadata.revocation_endpoint,
+    expiresAt: Date.now() + 10 * 60 * 1000,
+  };
+  sessionStorage.setItem(PENDING_OAUTH_KEY, JSON.stringify(pending));
 
   return url;
 }

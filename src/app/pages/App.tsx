@@ -14,6 +14,7 @@ import { RouterProvider } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 
+import { OAuthCallbackLoader } from '../components/OAuthCallbackLoader';
 import { ClientConfigLoader } from '../components/ClientConfigLoader';
 import { ClientConfigProvider } from '../hooks/useClientConfig';
 import { ClientConfigError, ClientConfigLoading } from './ClientConfig';
@@ -46,7 +47,9 @@ function App() {
                   <ClientConfigProvider value={clientConfig}>
                     <QueryClientProvider client={queryClient}>
                       <JotaiProvider>
-                        <RouterProvider router={createRouter(clientConfig, screenSize)} />
+                        <OAuthCallbackLoader>
+                          {() => <RouterProvider router={createRouter(clientConfig, screenSize)} />}
+                        </OAuthCallbackLoader>
                       </JotaiProvider>
                       <ReactQueryDevtools initialIsOpen={false} />
                     </QueryClientProvider>

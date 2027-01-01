@@ -16,6 +16,7 @@ import {
   removeFallbackSession,
   Session,
   Sessions,
+  userHasSession,
 } from '../../client/sessions';
 import { getLocalStorageItem, setLocalStorageItem } from '../../client/localStorage';
 
@@ -65,3 +66,10 @@ export const sessionsAtom = atom<Sessions, [SessionsAction], undefined>(
 );
 
 export const sessionUserIdAtom = atom<string | undefined>(getLastActiveUserId());
+
+export const saveLoginSessionAtom = atom(null, (_, set, session: Session) => {
+  const duplicate = userHasSession(session.userId);
+  if (!duplicate) set(sessionsAtom, { type: 'PUT', session });
+  set(sessionUserIdAtom, session.userId);
+  return { duplicate };
+});

@@ -18,6 +18,9 @@ export type Session = {
   userId: string;
   deviceId: string;
   accessToken: string;
+  authType?: 'oauth';
+  clientId?: string;
+  issuer?: string;
   expiresInMs?: number;
   refreshToken?: string;
   fallbackSdkStores?: boolean;

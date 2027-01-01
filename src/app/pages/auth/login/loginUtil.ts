@@ -23,8 +23,7 @@ import {
 } from '../../afterLoginRedirectPath';
 import { getHomePath } from '../../pathUtils';
 import { getAuthJSONRequest, getJSONRequest } from '../../../../client/request';
-import { sessionsAtom, sessionUserIdAtom } from '../../../state/sessions';
-import { userHasSession } from '../../../../client/sessions';
+import { saveLoginSessionAtom } from '../../../state/sessions';
 
 export enum GetBaseUrlError {
   NotAllow = 'NotAllow',
@@ -120,40 +119,29 @@ export const login = async (
 
 export const useLoginComplete = () => {
   const navigate = useNavigate();
-  const setSession = useSetAtom(sessionsAtom);
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
+  const saveSession = useSetAtom(saveLoginSessionAtom);
 
   const handleLoginComplete = useCallback(
-    (data: CustomLoginResponse) => {
-      const { response: loginRes, baseUrl: loginBaseUrl } = data;
+    ({ response, baseUrl }: CustomLoginResponse) => {
+      const { duplicate } = saveSession({
+        accessToken: response.access_token,
+        deviceId: response.device_id,
+        userId: response.user_id,
+        baseUrl,
+        expiresInMs: response.expires_in_ms,
+        refreshToken: response.refresh_token,
+      });
 
-      setSessionUserId(loginRes.user_id);
-
-      if (userHasSession(loginRes.user_id)) {
-        // user login with session that already exists.
-        // this could happen if user login via SSO or OAuth.
-        // open existing session and logout this request.
-        const request = getAuthJSONRequest(loginBaseUrl, loginRes.access_token);
+      if (duplicate) {
+        const request = getAuthJSONRequest(baseUrl, response.access_token);
         request(postLogout({}));
-      } else {
-        setSession({
-          type: 'PUT',
-          session: {
-            accessToken: loginRes.access_token,
-            deviceId: loginRes.device_id,
-            userId: loginRes.user_id,
-            baseUrl: loginBaseUrl,
-            expiresInMs: loginRes.expires_in_ms,
-            refreshToken: loginRes.refresh_token,
-          },
-        });
       }
 
       const afterLoginRedirectUrl = getAfterLoginRedirectPath();
       deleteAfterLoginRedirectPath();
       navigate(afterLoginRedirectUrl ?? getHomePath(), { replace: true });
     },
-    [navigate, setSession, setSessionUserId]
+    [navigate, saveSession]
   );
 
   return handleLoginComplete;
