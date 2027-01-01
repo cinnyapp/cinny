@@ -12,6 +12,7 @@ import React from 'react';
 import { config, Menu, MenuItem, Text } from 'folds';
 import { stopPropagation } from '../utils/keyboard';
 import { useMembershipFilterMenu } from '../hooks/useMemberFilter';
+import { useRoomMembersAPI } from '../hooks/useRoomMembers';
 
 type MembershipFilterMenuProps = {
   requestClose: () => void;
@@ -23,7 +24,8 @@ export function MembershipFilterMenu({
   onSelect,
   requestClose,
 }: MembershipFilterMenuProps) {
-  const membershipFilterMenu = useMembershipFilterMenu();
+  const membersAPI = useRoomMembersAPI();
+  const membershipFilterMenu = useMembershipFilterMenu(membersAPI.getMembership);
 
   return (
     <FocusTrap
