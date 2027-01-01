@@ -81,6 +81,19 @@ export function About({ requestClose }: AboutProps) {
                     </Button>
                     <Button
                       as="a"
+                      href="https://cinny.in/privacy/"
+                      rel="noreferrer noopener"
+                      target="_blank"
+                      variant="Secondary"
+                      fill="Soft"
+                      size="300"
+                      radii="300"
+                      before={<Icon src={Icons.Shield} size="100" filled />}
+                    >
+                      <Text size="B300">Privacy Policy</Text>
+                    </Button>
+                    <Button
+                      as="a"
                       href="https://cinny.in/#sponsor"
                       rel="noreferrer noopener"
                       target="_blank"

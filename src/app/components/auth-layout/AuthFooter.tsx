@@ -17,6 +17,9 @@ export function AuthFooter() {
       <Text as="a" size="T300" href="https://cinny.in" target="_blank" rel="noreferrer">
         About
       </Text>
+      <Text as="a" size="T300" href="https://cinny.in/privacy/" target="_blank" rel="noreferrer">
+        Privacy Policy
+      </Text>
       <Text
         as="a"
         size="T300"

@@ -645,8 +645,15 @@ export const MessageReportItem = as<
                 gap="400"
               >
                 <Text priority="400">
-                  Report this message to server, which may then notify the appropriate people to
-                  take action.
+                  Your homeserver receives the room and message IDs and the reason you enter.
+                </Text>
+                <Text priority="400">
+                  To report a violation of the{' '}
+                  <a href="https://cinny.in/community-guidelines/" target="_blank" rel="noreferrer">
+                    Community Guidelines
+                  </a>{' '}
+                  to Cinny, <a href="mailto:cinnyapp@gmail.com">email the team</a> separately.
+                  Nothing from this form is included in the email.
                 </Text>
                 <Box direction="Column" gap="100">
                   <Text size="L400">Reason</Text>
