@@ -10,20 +10,23 @@ Please see LICENSE file in root of repository for full details.
 import { Box, Button, Spinner, Text } from 'folds';
 import { GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import React, { useCallback } from 'react';
-import { registerClient } from '../../../client/oauth/registration';
+import { authorize } from '../../../client/oauth/authorization';
+import { useAutoDiscoveryInfo } from '../../hooks/useAutoDiscoveryInfo';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { getOriginBaseUrl } from '../pathUtils';
 import { FieldError } from './FiledError';
 
 type OAuthProps = {
   authMetadata: GetAuthMetadataOK;
+  createAccount?: boolean;
 };
-export function OAuth({ authMetadata }: OAuthProps) {
-  const [state, register] = useAsyncCallback(
-    useCallback(
-      () => registerClient(authMetadata.registration_endpoint, getOriginBaseUrl()),
-      [authMetadata.registration_endpoint]
-    )
+export function OAuth({ authMetadata, createAccount }: OAuthProps) {
+  const baseUrl = useAutoDiscoveryInfo()['m.homeserver'].base_url;
+  const [state, start] = useAsyncCallback(
+    useCallback(async () => {
+      const url = await authorize(authMetadata, baseUrl, getOriginBaseUrl(), createAccount);
+      window.location.assign(url);
+    }, [authMetadata, baseUrl, createAccount])
   );
   const loading = state.status === AsyncStatus.Loading;
 
@@ -31,14 +34,12 @@ export function OAuth({ authMetadata }: OAuthProps) {
     <Box direction="Column" gap="300">
       {state.status === AsyncStatus.Error && (
         <FieldError
-          message={
-            state.error instanceof Error ? state.error.message : 'Client registration failed.'
-          }
+          message={state.error instanceof Error ? state.error.message : 'Authorization failed.'}
         />
       )}
       <Button
         disabled={loading}
-        onClick={() => register().catch(() => undefined)}
+        onClick={() => start().catch(() => undefined)}
         size="500"
         variant="Primary"
         fill="Solid"
@@ -52,5 +53,18 @@ export function OAuth({ authMetadata }: OAuthProps) {
         )}
       </Button>
     </Box>
+  );
+}
+
+export function OAuthResetPassword({ authMetadata }: Pick<OAuthProps, 'authMetadata'>) {
+  const url = authMetadata.account_management_uri;
+  if (!url?.startsWith('https://')) return null;
+
+  return (
+    <Button onClick={() => window.location.assign(url)} size="500" variant="Primary" fill="Solid">
+      <Text align="Center" size="B500" truncate>
+        Continue
+      </Text>
+    </Button>
   );
 }
