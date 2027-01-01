@@ -75,10 +75,14 @@ export class rContent {
   }
 
   static spoiler(content: object): boolean | undefined {
+    if (ObjectReader.object(content, MATRIX_SPOILER_PROPERTY_NAME) !== undefined) return true;
     return ObjectReader.boolean(content, MATRIX_SPOILER_PROPERTY_NAME);
   }
 
   static spoilerReason(content: object): string | undefined {
-    return ObjectReader.string(content, MATRIX_SPOILER_REASON_PROPERTY_NAME);
+    const flatReason = ObjectReader.string(content, MATRIX_SPOILER_REASON_PROPERTY_NAME);
+    if (flatReason !== undefined) return flatReason;
+    const spoiler = ObjectReader.object(content, MATRIX_SPOILER_PROPERTY_NAME);
+    return spoiler !== undefined ? ObjectReader.string(spoiler, 'reason') : undefined;
   }
 }
