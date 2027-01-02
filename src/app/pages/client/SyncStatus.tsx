@@ -15,6 +15,7 @@ import { useClient } from '../../hooks/useClient';
 import { getAttemptDelaySec, useRecoveryAttempt } from '../../hooks/useRecoveryAttempt';
 import { useSecondsCountdown } from '../../hooks/useSecondsCountdown';
 import { useNetworkOnlineCallback } from '../../hooks/useNetwork';
+import { useDocumentVisibilityChange } from '../../hooks/useDocumentVisibilityChange';
 
 type StatusBarProps = {
   variant: ContainerColorType;
@@ -85,6 +86,14 @@ export function SyncStatus() {
   const handleRecover = useCallback(() => ct.sync.controller.recover(), [ct]);
 
   useNetworkOnlineCallback(handleRecover);
+  useDocumentVisibilityChange(
+    useCallback(
+      (visible) => {
+        if (visible && currentError) handleRecover();
+      },
+      [currentError, handleRecover]
+    )
+  );
 
   if (connecting) {
     return (

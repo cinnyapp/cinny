@@ -27,6 +27,10 @@ export type SyncCallback = (
   progressCallback?: ProgressCallback
 ) => Promise<void>;
 
+const SYNC_TIMEOUT_MS = 30000;
+// Abort a hung incremental sync (e.g. dead connection after suspend) so it surfaces as an error.
+const SYNC_REQUEST_TIMEOUT_MS = SYNC_TIMEOUT_MS + 80000;
+
 export const createSync = (request: MatrixRequest): [ObservableValue<SyncValue>, SyncCallback] => {
   const abortController = new AbortController();
   const abortSignal = abortController.signal;
@@ -42,16 +46,21 @@ export const createSync = (request: MatrixRequest): [ObservableValue<SyncValue>,
       syncObservable.publish(publisherKey, undefined);
     }
 
+    const timeoutController = new AbortController();
+    const timeoutId = since
+      ? setTimeout(() => timeoutController.abort(), SYNC_REQUEST_TIMEOUT_MS)
+      : undefined;
+
     const responsePromise = request(
       getSync({
         searchParams: {
           filter: since ? syncFilter : initialSyncFilter,
           full_state: false,
-          timeout: 30000,
+          timeout: SYNC_TIMEOUT_MS,
           since,
         },
       }),
-      abortSignal
+      AbortSignal.any([abortSignal, timeoutController.signal])
     );
 
     let response: Response;
@@ -62,6 +71,8 @@ export const createSync = (request: MatrixRequest): [ObservableValue<SyncValue>,
         syncObservable.publish(publisherKey, [err, undefined]);
       }
       return;
+    } finally {
+      clearTimeout(timeoutId);
     }
 
     if (progressCallback) {
