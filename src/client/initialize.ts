@@ -38,7 +38,7 @@ import {
   createNotificationsObservable,
 } from './context';
 import { createStorage } from './storage';
-import { getSessionJSONRequest } from './request';
+import { getAuthUploadRequest, getSessionJSONRequest } from './request';
 import { createSync, createSyncController } from './sync';
 import { GetTxnId, getTxnIdFunc } from './txn';
 import { createTimelines } from './room';
@@ -197,6 +197,7 @@ export const initializeClient = async (
     },
     firstSync,
     requestAuthJSON,
+    requestUpload: getAuthUploadRequest(session, onFailure),
     getTxnId,
     logout: () => logoutManager.logout(),
     clearCacheAndReload,

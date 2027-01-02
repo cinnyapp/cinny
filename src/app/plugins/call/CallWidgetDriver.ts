@@ -39,7 +39,7 @@ import {
 } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { putSendToDevice } from 'neurone/lib/api/matrix/client/v3/sendToDevice';
-import { postUpload, PostUploadOK } from 'neurone/lib/api/matrix/media/v3/upload';
+import { postUpload } from 'neurone/lib/api/matrix/media/v3/upload';
 import { getConfig, GetConfigOK } from 'neurone/lib/api/matrix/client/v1/media';
 import { postSearch, PostSearchOK } from 'neurone/lib/api/matrix/client/v3/userDirectory';
 import {
@@ -60,7 +60,6 @@ import { downloadMedia, getMxIdServer } from '../../utils/matrix';
 import { ClientContext } from '../../../client/context';
 import { MessageEvent } from '../../../types/matrix/room';
 import { mxcToHttp } from '../../../client/mxcToHttp';
-import { getAuthUploadRequest } from '../../../client/request';
 import { getJoinRoomMemberId, getJoinRoomStateId } from '../../../client/storage/collections';
 import { MAX_UNICODE } from '../../../client/storage';
 import { rContent } from '../../../client/reader';
@@ -638,8 +637,7 @@ export class CallWidgetDriver extends WidgetDriver {
       throw new Error('Failed to upload file. Unsupported file type');
     }
 
-    const request = getAuthUploadRequest<PostUploadOK>(this.ct.session);
-    const [err, result] = await request(postUpload({ body: file }));
+    const [err, result] = await this.ct.requestUpload(postUpload({ body: file }));
     if (err) {
       throw err;
     }

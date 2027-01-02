@@ -7,6 +7,7 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
+import { PostUploadOK } from 'neurone/lib/api/matrix/media/v3/upload';
 import { MatrixEndpointStruct } from 'neurone/lib/api/MatrixEndpoint';
 import {
   makeRequest,
@@ -46,9 +47,52 @@ function requireAccessToken(session: Session): string {
   return accessToken;
 }
 
-async function readTokenError(
-  response: Response
-): Promise<(MatrixErrorData & { soft_logout?: boolean }) | undefined> {
+type TokenError = MatrixErrorData & { soft_logout?: boolean };
+type FailureHandler = (failure: TokenFailure) => void;
+
+function waitForRefresh<T>(refresh: Promise<T>, signal?: AbortSignal | null): Promise<T> {
+  if (!signal) return refresh;
+
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    refresh.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
+async function requestWithToken<T>(
+  session: Session,
+  signal: AbortSignal | null | undefined,
+  onFailure: FailureHandler | undefined,
+  send: (token: string) => Promise<{ response: T; status?: number; error?: TokenError }>
+): Promise<T> {
+  const attempt = async () => {
+    signal?.throwIfAborted();
+    const token = requireAccessToken(session);
+    const result = await send(token);
+    if (
+      (result.status === 401 || result.status === 403) &&
+      result.error?.errcode === 'M_USER_LOCKED' &&
+      sessionStore.getAccessToken(session) === token
+    ) {
+      onFailure?.('locked');
+    }
+    return { ...result, token };
+  };
+
+  const { response, token, status, error } = await attempt();
+  if (status !== 401 || error?.errcode !== 'M_UNKNOWN_TOKEN') return response;
+
+  signal?.throwIfAborted();
+  const request = getJSONRequest(session.baseUrl);
+  const refresh = resolveTokenFailure(request, session, token, error.soft_logout === true);
+  const result = await waitForRefresh(refresh, signal);
+  if (result === 'retry') return (await attempt()).response;
+  if (result !== 'expired' && sessionStore.getAccessToken(session) === token) onFailure?.(result);
+  return response;
+}
+
+async function readTokenError(response: Response): Promise<TokenError | undefined> {
   if (response.status !== 401 && response.status !== 403) return undefined;
   return response
     .clone()
@@ -56,34 +100,15 @@ async function readTokenError(
     .catch(() => undefined);
 }
 
-export function getSessionJSONRequest(
-  session: Session,
-  onFailure?: (failure: TokenFailure) => void
-): MatrixRequest {
-  const request = getJSONRequest(session.baseUrl);
-  return getJSONRequest(session.baseUrl, async (input, init) => {
-    const send = async () => {
-      init?.signal?.throwIfAborted();
-      const token = requireAccessToken(session);
+export function getSessionJSONRequest(session: Session, onFailure?: FailureHandler): MatrixRequest {
+  return getJSONRequest(session.baseUrl, (input, init) =>
+    requestWithToken(session, init?.signal, onFailure, async (token) => {
       const headers = new Headers(init?.headers);
       headers.set('Authorization', `Bearer ${token}`);
       const response = await fetch(input, { ...init, headers });
-      const error = await readTokenError(response);
-      if (error?.errcode === 'M_USER_LOCKED' && sessionStore.getAccessToken(session) === token) {
-        onFailure?.('locked');
-      }
-      return { token, response, error };
-    };
-
-    const { token, response, error } = await send();
-    if (response.status !== 401 || error?.errcode !== 'M_UNKNOWN_TOKEN') return response;
-
-    init?.signal?.throwIfAborted();
-    const result = await resolveTokenFailure(request, session, token, error.soft_logout === true);
-    if (result === 'retry') return (await send()).response;
-    if (result !== 'expired' && sessionStore.getAccessToken(session) === token) onFailure?.(result);
-    return response;
-  });
+      return { response, status: response.status, error: await readTokenError(response) };
+    })
+  );
 }
 
 export type UploadProgress = {
@@ -93,92 +118,71 @@ export type UploadProgress = {
 
 export type UploadProgressCallback = (progress: UploadProgress) => void;
 
-type MediaRequest<D extends object, ED = MatrixErrorData> = (
-  matrixEndpointStruct: MatrixEndpointStruct,
-  abortSignal?: AbortSignal
-) => Promise<MatrixResponseResult<D, ED>>;
-
-export function getAuthUploadRequest<D extends object, ED = MatrixErrorData>(
-  session: Session,
+export type UploadRequest = (
+  endpoint: MatrixEndpointStruct,
+  signal?: AbortSignal,
   onProgress?: UploadProgressCallback
-): MediaRequest<D, ED> {
-  const request: MediaRequest<D, ED> = (endpoint, signal) =>
-    new Promise((resolve, reject) => {
-      const { path, body } = endpoint;
-      const xhr = new XMLHttpRequest();
+) => Promise<MatrixResponseResult<PostUploadOK>>;
 
-      if (body instanceof Blob === false && body instanceof FormData === false) {
-        reject(
-          TypeError(`Invalid body type. Requires Blob or FormData but received ${typeof body}`)
-        );
+function sendUpload(
+  url: URL,
+  endpoint: MatrixEndpointStruct,
+  token: string,
+  signal?: AbortSignal,
+  onProgress?: UploadProgressCallback
+): Promise<MatrixResponseResult<PostUploadOK, TokenError>> {
+  return new Promise((resolve, reject) => {
+    const { body } = endpoint;
+    if (!(body instanceof Blob) && !(body instanceof FormData)) {
+      reject(TypeError(`Invalid body type. Requires Blob or FormData but received ${typeof body}`));
+      return;
+    }
+
+    const xhr = new XMLHttpRequest();
+    xhr.open(endpoint.method, url);
+    xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    const contentType =
+      'type' in body && typeof body.type === 'string' ? body.type : 'application/octet-stream';
+    xhr.setRequestHeader('Content-Type', contentType);
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.({ loaded: event.loaded, total: event.total });
+    };
+
+    xhr.onload = () => {
+      const type = xhr.getResponseHeader('Content-Type');
+      if (type?.split(';')[0].trim().toLowerCase() !== 'application/json') {
+        reject(new TypeError(`Expected JSON response but received "${type || 'unknown'}"`));
         return;
       }
-
-      const contentType: string =
-        'type' in body && typeof body.type === 'string' ? body.type : 'application/octet-stream';
-
-      let url: URL;
 
       try {
-        const accessToken = requireAccessToken(session);
-        url = new URL(path, session.baseUrl);
-        xhr.open(endpoint.method, url);
-        xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
-        xhr.setRequestHeader('Content-Type', contentType);
-      } catch (e) {
-        reject(e);
-        return;
+        const data = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) resolve([undefined, data]);
+        else resolve([{ status: xhr.status, url: url.href, data }, undefined]);
+      } catch (error) {
+        reject(error);
       }
+    };
 
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable) {
-          onProgress?.({
-            loaded: event.loaded,
-            total: event.total,
-          });
-        }
-      };
+    xhr.onerror = () => reject(new Error('Network Error'));
+    xhr.onabort = () => reject(new DOMException('The request was aborted!', 'AbortError'));
+    xhr.ontimeout = () =>
+      reject(new DOMException(`Request timed out after ${xhr.timeout}ms`, 'TimeoutError'));
 
-      xhr.onload = () => {
-        const respContentType = xhr.getResponseHeader('Content-Type');
-        if (respContentType !== 'application/json') {
-          reject(
-            new TypeError(`Expected JSON response but received "${respContentType || 'unknown'}"`)
-          );
-          return;
-        }
+    const abort = () => xhr.abort();
+    xhr.onloadend = () => signal?.removeEventListener('abort', abort);
+    xhr.send(body);
+    signal?.addEventListener('abort', abort);
+  });
+}
 
-        const jsonResponse = JSON.parse(xhr.responseText);
-        if (xhr.status >= 200 && xhr.status < 300) {
-          resolve([undefined, jsonResponse as D]);
-          return;
-        }
-        resolve([
-          {
-            status: xhr.status,
-            url: url.href,
-            data: jsonResponse as ED,
-          },
-          undefined,
-        ]);
-      };
-
-      xhr.onerror = () => {
-        reject(new Error('Network Error'));
-      };
-
-      xhr.onabort = () => {
-        reject(new DOMException('The request was aborted!', 'AbortError'));
-      };
-
-      xhr.ontimeout = () => {
-        reject(new DOMException(`Request timed out after ${xhr.timeout}ms`, 'TimeoutError'));
-      };
-
-      xhr.send(body);
-
-      signal?.addEventListener('abort', () => xhr.abort());
+export function getAuthUploadRequest(session: Session, onFailure: FailureHandler): UploadRequest {
+  return (endpoint, signal, onProgress) =>
+    requestWithToken(session, signal, onFailure, async (token) => {
+      const url = new URL(endpoint.path, session.baseUrl);
+      const response = await sendUpload(url, endpoint, token, signal, onProgress);
+      const [error] = response;
+      return { response, status: error?.status, error: error?.data };
     });
-
-  return request;
 }

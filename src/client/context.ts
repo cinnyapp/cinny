@@ -34,6 +34,7 @@ import {
   UnreadThreadNotificationsObject,
 } from './storage/collections';
 import { Storage } from './storage';
+import { UploadRequest } from './request';
 import { SyncContext } from './sync';
 import { Session } from './sessions';
 import { JoinRule, SpaceChildContent, StateEventType } from '../types/matrix/room';
@@ -152,6 +153,7 @@ export type ClientContext = {
   sync: SyncContext;
   firstSync: ObservableValue<boolean>;
   requestAuthJSON: MatrixRequest;
+  requestUpload: UploadRequest;
   getTxnId: GetTxnId;
   logout: () => Promise<void>;
   clearCacheAndReload: () => Promise<void>;

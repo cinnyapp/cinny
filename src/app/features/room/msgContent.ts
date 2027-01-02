@@ -8,7 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import to from 'await-to-js';
-import { postUpload, PostUploadOK } from 'neurone/lib/api/matrix/media/v3/upload';
+import { postUpload } from 'neurone/lib/api/matrix/media/v3/upload';
 import {
   IAudioContent,
   IFileContent,
@@ -32,7 +32,6 @@ import { UploadItem } from '../../state/room/roomInputDrafts';
 import { encodeBlurHash } from '../../utils/blurHash';
 import { randomStr, scaleYDimension } from '../../utils/common';
 import { ClientContext } from '../../../client/context';
-import { getAuthUploadRequest } from '../../../client/request';
 
 const generateThumbnailContent = async (
   ct: ClientContext,
@@ -46,8 +45,7 @@ const generateThumbnailContent = async (
   const thumbnailFile = encThumbData?.file ?? thumbnail;
   if (!thumbnailFile) throw new Error('Can not create thumbnail!');
 
-  const request = getAuthUploadRequest<PostUploadOK>(ct.session);
-  const [, data] = await request(postUpload({ body: thumbnailFile }));
+  const [, data] = await ct.requestUpload(postUpload({ body: thumbnailFile }));
   const thumbMxc = data?.content_uri;
   if (!thumbMxc) throw new Error('Failed when uploading thumbnail!');
   const thumbnailContent = getThumbnailContent({
