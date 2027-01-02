@@ -114,13 +114,16 @@ export const getStoredSessions = (): StoredSession[] =>
 export const getStoredSession = (userId: string): StoredSession | undefined =>
   getStoredSessions().find((session) => session.userId === userId);
 
-export const getSessionAccessToken = (session: Session): string | undefined => {
+export const getMatchingSession = (session: Session): StoredSession | undefined => {
   const stored = getStoredSession(session.userId);
   if (!stored || stored.deviceId !== session.deviceId || stored.baseUrl !== session.baseUrl) {
     return undefined;
   }
-  return stored.accessToken;
+  return stored;
 };
+
+export const getSessionAccessToken = (session: Session): string | undefined =>
+  getMatchingSession(session)?.accessToken;
 
 export const userHasSession = (userId: string): boolean => getStoredSession(userId) !== undefined;
 

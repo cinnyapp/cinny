@@ -3,9 +3,9 @@ import { postRefresh, PostRefreshOK } from 'neurone/lib/api/matrix/client/v3/ref
 import { MatrixErrorData, MatrixRequest, parseMatrixResp } from 'neurone/lib/matrix-request';
 import { SessionCredentials } from './sessions';
 
-type RefreshResult =
-  | { credentials: SessionCredentials }
-  | { status: number; errcode?: string; softLogout?: boolean };
+export type RefreshFailure = { status: number; errcode?: string; softLogout?: boolean };
+
+type RefreshResult = { credentials: SessionCredentials } | RefreshFailure;
 
 async function parseOAuthRefresh(response: Response): Promise<RefreshResult> {
   const data = await response.json().catch(() => undefined);
