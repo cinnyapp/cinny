@@ -1,4 +1,8 @@
 import { ObservableValue } from 'neurone/lib/utils/observable';
+import { deleteClientCryptoStorage } from './crypto';
+import { clearUserLocalStorage } from './localStorage';
+import { logout } from './logout';
+import { deleteClientStorage } from './storage';
 import { TokenFailure } from './tokenManager';
 import { initializeClient, InitializeClientResult } from './initialize';
 import { getLastActiveUserId, Session, sessionStore, setLastActiveUserId } from './sessions';
@@ -173,6 +177,17 @@ class SessionManager {
     return this.stop();
   }
 
+  async logout(session: Session): Promise<void> {
+    await logout(session);
+    await this.removeFromDevice(session);
+  }
+
+  async removeFromDevice(session: Session): Promise<void> {
+    const state = this.activeSession.read;
+    if (state.status !== 'active' || state.session !== session) return;
+    await this.deactivate('logout');
+  }
+
   async deactivate(failure?: TokenFailure): Promise<void> {
     sessionStorage.removeItem(this.selectedUserKey);
     sessionStorage.removeItem(this.requestedUserKey);
@@ -185,7 +200,8 @@ class SessionManager {
   }
 
   private stop(failure?: TokenFailure): Promise<boolean> {
-    if (this.activeSession.read.status === 'cleanup-failed') return this.closing;
+    const state = this.activeSession.read;
+    if (state.status === 'cleanup-failed') return this.closing;
     this.activeSession.publish(PUBLISHER_KEY, { status: 'opening' });
     if (!this.controller) return this.closing;
 
@@ -196,20 +212,27 @@ class SessionManager {
     const { client, lock } = this;
     this.client = undefined;
     this.lock = undefined;
-    this.closing = this.dispose(client, lock, failure);
+    const remove = failure === 'logout' && state.status === 'active' ? state.session : undefined;
+    this.closing = this.dispose(client, lock, remove);
     return this.closing;
   }
 
   private async dispose(
     client: Promise<InitializeClientResult> | undefined,
     lock: Promise<ReleaseLock | undefined>,
-    failure?: TokenFailure
+    remove?: Session
   ): Promise<boolean> {
     const result = await client?.catch(() => undefined);
     const release = await lock.catch(() => undefined);
     try {
-      if (failure === 'logout') await result?.clearStoresAndRefresh();
-      else result?.dispose();
+      result?.dispose();
+      if (remove) {
+        await deleteClientCryptoStorage(remove);
+        await deleteClientStorage(remove);
+        clearUserLocalStorage(remove.userId);
+        await sessionStore.remove(remove);
+        window.location.reload();
+      }
       await release?.();
       return true;
     } catch {

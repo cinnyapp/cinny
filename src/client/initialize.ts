@@ -9,7 +9,7 @@ Please see LICENSE file in root of repository for full details.
 
 import { Disposer } from 'neurone/lib/utils/disposable';
 import { ObservableValue } from 'neurone/lib/utils/observable';
-import { sessionStore, Session } from './sessions';
+import { Session } from './sessions';
 import {
   ClientContext,
   createSecretsObservable,
@@ -44,12 +44,10 @@ import { GetTxnId, getTxnIdFunc } from './txn';
 import { createTimelines } from './room';
 import { SyncResponseManager } from './SyncResponseManager';
 import { TokenFailure } from './tokenManager';
-import { LogoutManager } from './LogoutManager';
 import { MachineManager } from './MachineManager';
 import { DecryptionManager } from './decryption';
 import { initializeCrypto } from './crypto';
 import { MegolmBackup } from './MegolmBackup';
-import { clearUserLocalStorage } from './localStorage';
 import { CallSessions } from './call';
 import { randomStr } from '../app/utils/common';
 import { ReadMarker } from './ReadMarker';
@@ -58,7 +56,6 @@ import { MemberCache } from './MemberCache';
 export type InitializeClientResult = {
   ct: ClientContext;
   dispose: () => void;
-  clearStoresAndRefresh: () => Promise<void>;
 };
 export const initializeClient = async (
   session: Session,
@@ -71,10 +68,7 @@ export const initializeClient = async (
 
   const requestAuthJSON = getSessionJSONRequest(session, onFailure);
 
-  const { machine, deleteCryptoStorage, closeMachine } = await initializeCrypto(
-    session,
-    requestAuthJSON
-  );
+  const { machine, closeMachine } = await initializeCrypto(session, requestAuthJSON);
   // awaiting on this request can slow down the loading perf if server is busy.
   machine.outgoingRequests.processAll();
 
@@ -136,14 +130,6 @@ export const initializeClient = async (
   );
   const readMarker = new ReadMarker(storage, requestAuthJSON, session.userId);
 
-  const logoutManager = new LogoutManager(requestAuthJSON, async () => {
-    disposer.run();
-    await deleteCryptoStorage();
-    await deleteStorage();
-    clearUserLocalStorage(session.userId);
-    await sessionStore.remove(session);
-  });
-
   const clearCacheAndReload = async () => {
     disposer.run();
     await deleteStorage();
@@ -199,7 +185,6 @@ export const initializeClient = async (
     requestAuthJSON,
     requestUpload: getAuthUploadRequest(session, onFailure),
     getTxnId,
-    logout: () => logoutManager.logout(),
     clearCacheAndReload,
   };
 
@@ -233,6 +218,5 @@ export const initializeClient = async (
   return {
     ct,
     dispose: () => disposer.run(),
-    clearStoresAndRefresh: () => logoutManager.clearStoresAndRefresh(),
   };
 };

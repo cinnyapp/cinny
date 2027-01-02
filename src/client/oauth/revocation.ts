@@ -18,6 +18,6 @@ export async function revokeToken(
   });
 
   if (!response.ok) {
-    throw new Error(`Could not revoke the new session (HTTP ${response.status}).`);
+    throw new Error(`Could not revoke the session (HTTP ${response.status}).`);
   }
 }

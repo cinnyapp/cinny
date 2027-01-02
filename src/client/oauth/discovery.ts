@@ -22,3 +22,15 @@ export async function discoverOAuth(
   }
   return undefined;
 }
+
+export async function getSessionMetadata(
+  request: MatrixRequest,
+  issuer: string | undefined
+): Promise<GetAuthMetadataOK> {
+  const response = await request(getAuthMetadata({}));
+  const [, metadata] = await parseMatrixResp<GetAuthMetadataOK>(response);
+  if (!issuer || metadata?.issuer !== issuer) {
+    throw new Error('Could not verify the authorization server for this session.');
+  }
+  return metadata;
+}

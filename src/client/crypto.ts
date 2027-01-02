@@ -23,7 +23,6 @@ export const initializeCrypto = async (
   request: MatrixRequest
 ): Promise<{
   machine: Machine;
-  deleteCryptoStorage: () => Promise<void>;
   closeMachine: () => void;
 }> => {
   const storeName = getSessionStoreName(session).crypto;
@@ -47,16 +46,12 @@ export const initializeCrypto = async (
 
   const machine = new Machine(olmMachine, outgoingSender, outgoingRequestRetrier);
 
-  const deleteCryptoStorage = async () => {
-    await deleteDB(getCryptoDBName(storeName));
-  };
-
-  return { machine, deleteCryptoStorage, closeMachine };
+  return { machine, closeMachine };
 };
 
 export const deleteClientCryptoStorage = async (session: Session): Promise<void> => {
   closeMachineRef?.();
-  await deleteDB(getSessionStoreName(session).crypto);
+  await deleteDB(getCryptoDBName(getSessionStoreName(session).crypto));
 
   if (session.fallbackSdkStores) {
     try {

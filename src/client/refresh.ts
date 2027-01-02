@@ -1,6 +1,6 @@
-import { getAuthMetadata, GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import { postRefresh, PostRefreshOK } from 'neurone/lib/api/matrix/client/v3/refresh';
 import { MatrixErrorData, MatrixRequest, parseMatrixResp } from 'neurone/lib/matrix-request';
+import { getSessionMetadata } from './oauth/discovery';
 import { SessionCredentials } from './sessions';
 
 export type RefreshFailure = { status: number; errcode?: string; softLogout?: boolean };
@@ -40,9 +40,8 @@ export async function refreshOAuth(
   clientId: string,
   refreshToken: string
 ): Promise<RefreshResult> {
-  const response = await request(getAuthMetadata({}));
-  const [, metadata] = await parseMatrixResp<GetAuthMetadataOK>(response);
-  if (!issuer || metadata?.issuer !== issuer || !metadata.token_endpoint?.startsWith('https://')) {
+  const metadata = await getSessionMetadata(request, issuer);
+  if (!metadata.token_endpoint?.startsWith('https://')) {
     throw new Error('Could not verify the authorization server for this session.');
   }
 

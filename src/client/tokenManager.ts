@@ -15,44 +15,46 @@ function requireSession(session: Session): StoredSession {
   return stored;
 }
 
+export function withRefreshLock<T>(
+  session: Session,
+  callback: (stored: StoredSession) => Promise<T>
+): Promise<T> {
+  return navigator.locks.request(`refresh:${session.userId}`, () =>
+    callback(requireSession(session))
+  );
+}
+
 function refreshSession(
   request: MatrixRequest,
   session: Session,
   rejectedToken: string
 ): Promise<AccessTokenResult> {
-  return navigator.locks.request(
-    `refresh:${session.userId}`,
-    async (): Promise<AccessTokenResult> => {
-      const stored = requireSession(session);
-      const { accessToken, refreshToken, authType, issuer, clientId } = stored;
-      if (accessToken !== rejectedToken) return { type: 'success' };
-      if (!refreshToken) return { type: 'missing_refresh_token' };
+  return withRefreshLock(session, async (stored): Promise<AccessTokenResult> => {
+    const { accessToken, refreshToken, authType, issuer, clientId } = stored;
+    if (accessToken !== rejectedToken) return { type: 'success' };
+    if (!refreshToken) return { type: 'missing_refresh_token' };
 
-      let result;
-      if (authType === 'oauth') {
-        if (!issuer || !clientId) throw new Error('Missing OAuth session details.');
-        result = await refreshOAuth(request, issuer, clientId, refreshToken);
-      } else {
-        result = await refreshLegacy(request, refreshToken);
-      }
-
-      if (
-        'credentials' in result &&
-        (await sessionStore.updateTokens(stored, result.credentials))
-      ) {
-        return { type: 'success' };
-      }
-
-      const current = requireSession(session);
-      if (current.accessToken !== rejectedToken) {
-        return { type: 'success' };
-      }
-      if ('credentials' in result || current.refreshToken !== refreshToken) {
-        throw new Error('Session credentials changed.');
-      }
-      return { type: 'failed', ...result };
+    let result;
+    if (authType === 'oauth') {
+      if (!issuer || !clientId) throw new Error('Missing OAuth session details.');
+      result = await refreshOAuth(request, issuer, clientId, refreshToken);
+    } else {
+      result = await refreshLegacy(request, refreshToken);
     }
-  );
+
+    if ('credentials' in result && (await sessionStore.updateTokens(stored, result.credentials))) {
+      return { type: 'success' };
+    }
+
+    const current = requireSession(session);
+    if (current.accessToken !== rejectedToken) {
+      return { type: 'success' };
+    }
+    if ('credentials' in result || current.refreshToken !== refreshToken) {
+      throw new Error('Session credentials changed.');
+    }
+    return { type: 'failed', ...result };
+  });
 }
 
 function refreshAccessToken(

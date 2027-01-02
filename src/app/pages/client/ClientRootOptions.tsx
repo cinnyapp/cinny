@@ -15,6 +15,9 @@ import {
   Icons,
   Menu,
   MenuItem,
+  Overlay,
+  OverlayBackdrop,
+  OverlayCenter,
   PopOut,
   RectCords,
   Text,
@@ -22,16 +25,16 @@ import {
 import React, { MouseEventHandler, useState } from 'react';
 import FocusTrap from 'focus-trap-react';
 import { ClientContext } from '../../../client/context';
+import { LogoutDialog } from '../../components/LogoutDialog';
+import { InfoCard } from '../../components/info-card';
 import { stopPropagation } from '../../utils/keyboard';
 import { deleteClientStorage } from '../../../client/storage';
 import { clearNavToActivePathStore } from '../../state/navToActivePath';
-import { deleteClientCryptoStorage } from '../../../client/crypto';
 import { useSession } from '../../hooks/useSessions';
-import { clearUserLocalStorage } from '../../../client/localStorage';
-import { sessionStore } from '../../../client/sessions';
 
 export function ClientRootOptions({ ct }: { ct?: ClientContext }) {
   const session = useSession();
+  const [showLogout, setShowLogout] = useState(false);
   const [menuAnchor, setMenuAnchor] = useState<RectCords>();
 
   const handleToggle: MouseEventHandler<HTMLButtonElement> = (evt) => {
@@ -52,18 +55,33 @@ export function ClientRootOptions({ ct }: { ct?: ClientContext }) {
     window.location.reload();
   };
 
-  const handleLogout = async () => {
-    if (ct) {
-      await ct.logout();
-      return;
-    }
-
-    await deleteClientCryptoStorage(session);
-    await deleteClientStorage(session);
-    clearUserLocalStorage(session.userId);
-    await sessionStore.remove(session);
-    window.location.reload();
-  };
+  if (showLogout) {
+    const handleClose = () => setShowLogout(false);
+    return (
+      <Overlay open backdrop={<OverlayBackdrop />}>
+        <OverlayCenter>
+          <FocusTrap
+            focusTrapOptions={{
+              onDeactivate: handleClose,
+              clickOutsideDeactivates: true,
+              escapeDeactivates: stopPropagation,
+            }}
+          >
+            <LogoutDialog
+              handleClose={handleClose}
+              warning={
+                <InfoCard
+                  variant="Critical"
+                  title="Encrypted Messages"
+                  description="If you haven’t backed up your encryption keys, you may lose access to your messages."
+                />
+              }
+            />
+          </FocusTrap>
+        </OverlayCenter>
+      </Overlay>
+    );
+  }
 
   return (
     <IconButton
@@ -102,7 +120,7 @@ export function ClientRootOptions({ ct }: { ct?: ClientContext }) {
                   </Text>
                 </MenuItem>
                 <MenuItem
-                  onClick={handleLogout}
+                  onClick={() => setShowLogout(true)}
                   size="300"
                   radii="300"
                   variant="Critical"
