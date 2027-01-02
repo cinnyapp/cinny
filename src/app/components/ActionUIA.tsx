@@ -46,7 +46,9 @@ export function ActionUIA({ authData, ongoingFlow, action, onCancel }: ActionUIA
 
   if (!stageToComplete) return null;
 
-  const ssoRedirectURL = new URL(`/auth/${AuthType.Sso}/fallback/web`, ct.session.baseUrl);
+  const ssoRedirectURL = new URL(
+    `${ct.session.baseUrl}/_matrix/client/v3/auth/${AuthType.Sso}/fallback/web`
+  );
 
   if (stageToComplete.session) {
     ssoRedirectURL.searchParams.set('session', stageToComplete.session);

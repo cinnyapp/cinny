@@ -154,6 +154,7 @@ export type ClientContext = {
   requestAuthJSON: MatrixRequest;
   getTxnId: GetTxnId;
   logout: () => Promise<void>;
+  clearSession: () => Promise<void>;
   clearCacheAndReload: () => Promise<void>;
 };
 

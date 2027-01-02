@@ -197,6 +197,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     requestAuthJSON,
     getTxnId,
     logout: () => logoutManager.logout(),
+    clearSession: () => logoutManager.clearSession(),
     clearCacheAndReload,
   };
 

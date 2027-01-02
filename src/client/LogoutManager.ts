@@ -19,6 +19,8 @@ export class LogoutManager implements Disposable {
 
   private readonly deleteStorage: () => Promise<void>;
 
+  private cleanup?: Promise<void>;
+
   constructor(
     logoutObservable: ObservableValue<boolean>,
     request: MatrixRequest,
@@ -30,7 +32,7 @@ export class LogoutManager implements Disposable {
     this.disposer.collect(
       logoutObservable.subscribe((loggedOut) => {
         if (loggedOut) {
-          this.clearStoresAndRefresh();
+          this.clearSession();
         }
       })
     );
@@ -44,12 +46,12 @@ export class LogoutManager implements Disposable {
       throw new Error(printMatrixError(err));
     }
 
-    await this.clearStoresAndRefresh();
+    await this.clearSession();
   }
 
-  private async clearStoresAndRefresh(): Promise<void> {
-    await this.deleteStorage();
-    window.location.reload();
+  clearSession(): Promise<void> {
+    this.cleanup ??= this.deleteStorage().then(() => window.location.reload());
+    return this.cleanup;
   }
 
   dispose(): void {

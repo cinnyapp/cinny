@@ -14,6 +14,7 @@ import { MatrixId } from './MatrixId';
 import { Profile } from './Profile';
 import { ContactInformation } from './ContactInfo';
 import { IgnoredUserList } from './IgnoredUserList';
+import { DeleteAccount } from './DeleteAccount';
 
 type AccountProps = {
   requestClose: () => void;
@@ -43,6 +44,7 @@ export function Account({ requestClose }: AccountProps) {
               <MatrixId />
               <ContactInformation />
               <IgnoredUserList />
+              <DeleteAccount />
             </Box>
           </PageContent>
         </Scroll>
