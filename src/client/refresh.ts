@@ -12,7 +12,7 @@ async function parseOAuthRefresh(response: Response): Promise<RefreshResult> {
   if (!response.ok) {
     return {
       status: response.status,
-      errcode: data?.error,
+      errcode: data?.errcode ?? data?.error,
       softLogout: data?.soft_logout === true,
     };
   }

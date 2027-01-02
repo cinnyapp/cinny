@@ -7,7 +7,6 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import { MatrixRequest } from 'neurone/lib/matrix-request';
 import { Disposer } from 'neurone/lib/utils/disposable';
 import { ObservableValue } from 'neurone/lib/utils/observable';
 import { sessionStore, Session } from './sessions';
@@ -17,7 +16,6 @@ import {
   createDirectRoomsObservable,
   createDirectRoomToUserObservable,
   createEncryptedRoomsObservable,
-  createLogoutObservable,
   createPendingMemberRoomObservable,
   createRoomContext,
   createRoomToAliasObservable,
@@ -45,6 +43,7 @@ import { createSync, createSyncController } from './sync';
 import { GetTxnId, getTxnIdFunc } from './txn';
 import { createTimelines } from './room';
 import { SyncResponseManager } from './SyncResponseManager';
+import { TokenFailure } from './tokenManager';
 import { LogoutManager } from './LogoutManager';
 import { MachineManager } from './MachineManager';
 import { DecryptionManager } from './decryption';
@@ -59,14 +58,18 @@ import { MemberCache } from './MemberCache';
 export type InitializeClientResult = {
   ct: ClientContext;
   dispose: () => void;
+  clearStoresAndRefresh: () => Promise<void>;
 };
-export const initializeClient = async (session: Session): Promise<InitializeClientResult> => {
+export const initializeClient = async (
+  session: Session,
+  onFailure: (failure: TokenFailure) => void
+): Promise<InitializeClientResult> => {
   const disposer = new Disposer();
   const publisherKey = randomStr();
 
   const { storage, deleteStorage, disconnectStorage } = await createStorage(session);
 
-  const requestAuthJSON: MatrixRequest = getSessionJSONRequest(session);
+  const requestAuthJSON = getSessionJSONRequest(session, onFailure);
 
   const { machine, deleteCryptoStorage, closeMachine } = await initializeCrypto(
     session,
@@ -133,8 +136,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
   );
   const readMarker = new ReadMarker(storage, requestAuthJSON, session.userId);
 
-  const logoutObservable = createLogoutObservable(syncObservable, disposer);
-  const logoutManager = new LogoutManager(logoutObservable, requestAuthJSON, async () => {
+  const logoutManager = new LogoutManager(requestAuthJSON, async () => {
     disposer.run();
     await deleteCryptoStorage();
     await deleteStorage();
@@ -220,8 +222,6 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     syncObservable,
     syncController,
     roomToTimeline,
-    logoutObservable,
-    logoutManager,
     machineManager,
     verificationRequest,
     toDeviceEvents,
@@ -232,5 +232,6 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
   return {
     ct,
     dispose: () => disposer.run(),
+    clearStoresAndRefresh: () => logoutManager.clearStoresAndRefresh(),
   };
 };

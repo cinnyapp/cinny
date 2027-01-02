@@ -34,7 +34,7 @@ import {
   UnreadThreadNotificationsObject,
 } from './storage/collections';
 import { Storage } from './storage';
-import { SyncContext, SyncValue } from './sync';
+import { SyncContext } from './sync';
 import { Session } from './sessions';
 import { JoinRule, SpaceChildContent, StateEventType } from '../types/matrix/room';
 import { GetTxnId } from './txn';
@@ -892,37 +892,6 @@ export const createNotificationsObservable = async (storage: Storage, disposer: 
     notifications,
     threadNotifications,
   };
-};
-
-export const createLogoutObservable = (
-  syncObservable: ObservableValue<SyncValue>,
-  disposer: Disposer
-): ObservableValue<boolean> => {
-  const LOGOUT_PUBLISHER_KEY = 'LOGOUT_PUBLISHER_KEY';
-  const logoutObservable: ObservableValue<boolean> = new ObservableValue(
-    false,
-    LOGOUT_PUBLISHER_KEY
-  );
-
-  const unsubscribeSync = syncObservable.subscribe((value) => {
-    if (value === undefined) return;
-    const [error] = value;
-    if (error && !(error instanceof Error)) {
-      const { errcode } = error.data;
-      if (errcode === 'M_UNKNOWN_TOKEN') {
-        logoutObservable.publish(LOGOUT_PUBLISHER_KEY, true);
-        unsubscribeSync();
-      }
-    }
-  });
-
-  logoutObservable.onDispose(LOGOUT_PUBLISHER_KEY, () => {
-    unsubscribeSync();
-  });
-
-  disposer.collect(logoutObservable);
-
-  return logoutObservable;
 };
 
 export const createSyncTokenObservable = async (

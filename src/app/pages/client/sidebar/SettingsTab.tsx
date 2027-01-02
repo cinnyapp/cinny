@@ -72,7 +72,7 @@ function AccountTile({ session }: AccountTileProps) {
       size="400"
       radii="300"
       onClick={
-        currentSelected
+        currentSelected || session.expired
           ? undefined
           : async () => {
               const closed = await sessionManager.prepareSwitch(userId);
@@ -96,7 +96,7 @@ function AccountTile({ session }: AccountTileProps) {
       }
       after={
         <Text style={{ maxWidth: toRem(100) }} as="span" size="L400" truncate>
-          {server}
+          {session.expired ? 'Expired' : server}
         </Text>
       }
     >

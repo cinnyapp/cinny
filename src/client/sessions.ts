@@ -16,6 +16,7 @@ export type Session = {
   baseUrl: string;
   userId: string;
   deviceId: string;
+  expired?: boolean;
   authType?: 'oauth';
   clientId?: string;
   issuer?: string;
@@ -142,6 +143,7 @@ class SessionStore {
       if (
         previous &&
         matchesSession(previous, stored) &&
+        previous.expired === stored.expired &&
         previous.authType === stored.authType &&
         previous.clientId === stored.clientId &&
         previous.issuer === stored.issuer &&
@@ -150,8 +152,9 @@ class SessionStore {
         return previous;
       }
 
-      const { userId, deviceId, baseUrl, authType, clientId, issuer, fallbackSdkStores } = stored;
-      return { userId, deviceId, baseUrl, authType, clientId, issuer, fallbackSdkStores };
+      const { userId, deviceId, baseUrl, expired, authType, clientId, issuer, fallbackSdkStores } =
+        stored;
+      return { userId, deviceId, baseUrl, expired, authType, clientId, issuer, fallbackSdkStores };
     });
     if (
       sessions.length !== current.length ||
@@ -168,7 +171,17 @@ class SessionStore {
   }
 
   getAccessToken(session: Session): string | undefined {
-    return this.get(session)?.accessToken;
+    const stored = this.get(session);
+    return stored?.expired ? undefined : stored?.accessToken;
+  }
+
+  expire(session: Session, rejectedToken: string): Promise<boolean> {
+    return this.update((sessions) => {
+      const stored = sessions.find((item) => matchesSession(item, session));
+      if (!stored || stored.expired || stored.accessToken !== rejectedToken) return false;
+      stored.expired = true;
+      return true;
+    });
   }
 
   private async update(change: (sessions: StoredSession[]) => boolean): Promise<boolean> {
@@ -207,6 +220,7 @@ class SessionStore {
       const session = sessions.find((stored) => matchesSession(stored, previous));
       if (
         !session ||
+        session.expired ||
         session.accessToken !== previous.accessToken ||
         session.refreshToken !== previous.refreshToken
       ) {

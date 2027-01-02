@@ -78,6 +78,7 @@ function AccountCard({ session }: { session: Session }) {
       alignItems="Stretch"
       as="button"
       type="button"
+      disabled={session.expired}
       onClick={handleClick}
     >
       <SettingTile
@@ -97,10 +98,10 @@ function AccountCard({ session }: { session: Session }) {
             <Text truncate>
               <b>{displayName}</b>
             </Text>
-            {lastUserId === userId && (
+            {(session.expired || lastUserId === userId) && (
               <Badge variant="Primary" fill="Soft" outlined radii="300">
                 <Text as="span" size="L400">
-                  Last used
+                  {session.expired ? 'Expired' : 'Last used'}
                 </Text>
               </Badge>
             )}
@@ -204,6 +205,17 @@ export function ClientAccountSelector() {
   useDocumentFocusChange(handleVisibility);
 
   if (!started || state.status === 'opening') return <SplashScreen />;
+
+  if (state.status === 'locked') {
+    return (
+      <AuthLayout>
+        <Box direction="Column" gap="400">
+          <Text>Account locked</Text>
+          <Link to={getRootPath()}>Choose another account</Link>
+        </Box>
+      </AuthLayout>
+    );
+  }
 
   if (state.status === 'cleanup-failed') {
     return (

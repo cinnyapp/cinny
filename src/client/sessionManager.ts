@@ -1,4 +1,5 @@
 import { ObservableValue } from 'neurone/lib/utils/observable';
+import { TokenFailure } from './tokenManager';
 import { initializeClient, InitializeClientResult } from './initialize';
 import { getLastActiveUserId, Session, sessionStore, setLastActiveUserId } from './sessions';
 
@@ -8,6 +9,7 @@ const TAKEOVER_TIMEOUT = 5000;
 type ActiveSession =
   | { status: 'opening' }
   | { status: 'inactive' }
+  | { status: 'locked' }
   | { status: 'cleanup-failed' }
   | { status: 'blocked'; userId: string }
   | { status: 'active'; session: Session };
@@ -79,7 +81,7 @@ class SessionManager {
     if (!closed || controller.signal.aborted) return;
 
     const session = sessionStore.sessions.read.find((s) => s.userId === userId);
-    if (!session) {
+    if (!session || session.expired) {
       await this.deactivate();
       return;
     }
@@ -95,7 +97,7 @@ class SessionManager {
       return;
     }
     if (controller.signal.aborted) return;
-    if (!release || !sessionStore.get(session)) {
+    if (!release || !sessionStore.getAccessToken(session)) {
       await this.deactivate();
       return;
     }
@@ -109,7 +111,7 @@ class SessionManager {
     sessionStorage.removeItem(this.requestedUserKey);
     setLastActiveUserId(userId);
     const unsubscribe = sessionStore.sessions.subscribe(() => {
-      if (!sessionStore.get(session)) this.deactivate();
+      if (!sessionStore.getAccessToken(session)) this.deactivate();
     });
     signal.addEventListener('abort', unsubscribe, { once: true });
     this.activeSession.publish(PUBLISHER_KEY, { status: 'active', session });
@@ -155,7 +157,9 @@ class SessionManager {
     const state = this.activeSession.read;
     if (state.status !== 'active') throw new Error('No active session.');
     if (!this.client) {
-      const client = initializeClient(state.session);
+      const client = initializeClient(state.session, (failure) => {
+        if (this.client === client) this.deactivate(failure);
+      });
       this.client = client;
       client.catch(() => {
         if (this.client === client) this.client = undefined;
@@ -169,16 +173,18 @@ class SessionManager {
     return this.stop();
   }
 
-  async deactivate(): Promise<void> {
+  async deactivate(failure?: TokenFailure): Promise<void> {
     sessionStorage.removeItem(this.selectedUserKey);
     sessionStorage.removeItem(this.requestedUserKey);
-    const closed = await this.stop();
+    const closed = await this.stop(failure);
     if (closed && !this.controller) {
-      this.activeSession.publish(PUBLISHER_KEY, { status: 'inactive' });
+      this.activeSession.publish(PUBLISHER_KEY, {
+        status: failure === 'locked' ? 'locked' : 'inactive',
+      });
     }
   }
 
-  private stop(): Promise<boolean> {
+  private stop(failure?: TokenFailure): Promise<boolean> {
     if (this.activeSession.read.status === 'cleanup-failed') return this.closing;
     this.activeSession.publish(PUBLISHER_KEY, { status: 'opening' });
     if (!this.controller) return this.closing;
@@ -190,18 +196,20 @@ class SessionManager {
     const { client, lock } = this;
     this.client = undefined;
     this.lock = undefined;
-    this.closing = this.dispose(client, lock);
+    this.closing = this.dispose(client, lock, failure);
     return this.closing;
   }
 
   private async dispose(
     client: Promise<InitializeClientResult> | undefined,
-    lock: Promise<ReleaseLock | undefined>
+    lock: Promise<ReleaseLock | undefined>,
+    failure?: TokenFailure
   ): Promise<boolean> {
     const result = await client?.catch(() => undefined);
     const release = await lock.catch(() => undefined);
     try {
-      result?.dispose();
+      if (failure === 'logout') await result?.clearStoresAndRefresh();
+      else result?.dispose();
       await release?.();
       return true;
     } catch {

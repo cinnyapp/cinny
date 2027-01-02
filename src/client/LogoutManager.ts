@@ -9,31 +9,15 @@ Please see LICENSE file in root of repository for full details.
 
 import { postLogout } from 'neurone/lib/api/matrix/client/v3/logout';
 import { MatrixRequest, parseMatrixResp, printMatrixError } from 'neurone/lib/matrix-request';
-import { Disposable, Disposer } from 'neurone/lib/utils/disposable';
-import { ObservableValue } from 'neurone/lib/utils/observable';
 
-export class LogoutManager implements Disposable {
-  private readonly disposer = new Disposer();
-
+export class LogoutManager {
   private readonly request: MatrixRequest;
 
   private readonly deleteStorage: () => Promise<void>;
 
-  constructor(
-    logoutObservable: ObservableValue<boolean>,
-    request: MatrixRequest,
-    deleteStorage: () => Promise<void>
-  ) {
+  constructor(request: MatrixRequest, deleteStorage: () => Promise<void>) {
     this.request = request;
     this.deleteStorage = deleteStorage;
-
-    this.disposer.collect(
-      logoutObservable.subscribe((loggedOut) => {
-        if (loggedOut) {
-          this.clearStoresAndRefresh();
-        }
-      })
-    );
   }
 
   async logout(): Promise<void> {
@@ -47,12 +31,8 @@ export class LogoutManager implements Disposable {
     await this.clearStoresAndRefresh();
   }
 
-  private async clearStoresAndRefresh(): Promise<void> {
+  async clearStoresAndRefresh(): Promise<void> {
     await this.deleteStorage();
     window.location.reload();
-  }
-
-  dispose(): void {
-    this.disposer.run();
   }
 }

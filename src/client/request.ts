@@ -14,6 +14,7 @@ import {
   MatrixRequest,
   MatrixResponseResult,
 } from 'neurone/lib/matrix-request';
+import { resolveTokenFailure, TokenFailure } from './tokenManager';
 import { Session, sessionStore } from './sessions';
 
 export function getJSONRequest(baseUrl: string, fetchFn: typeof fetch = fetch): MatrixRequest {
@@ -45,11 +46,43 @@ function requireAccessToken(session: Session): string {
   return accessToken;
 }
 
-export function getSessionJSONRequest(session: Session): MatrixRequest {
-  return getJSONRequest(session.baseUrl, (input, init) => {
-    const headers = new Headers(init?.headers);
-    headers.set('Authorization', `Bearer ${requireAccessToken(session)}`);
-    return fetch(input, { ...init, headers });
+async function readTokenError(
+  response: Response
+): Promise<(MatrixErrorData & { soft_logout?: boolean }) | undefined> {
+  if (response.status !== 401 && response.status !== 403) return undefined;
+  return response
+    .clone()
+    .json()
+    .catch(() => undefined);
+}
+
+export function getSessionJSONRequest(
+  session: Session,
+  onFailure?: (failure: TokenFailure) => void
+): MatrixRequest {
+  const request = getJSONRequest(session.baseUrl);
+  return getJSONRequest(session.baseUrl, async (input, init) => {
+    const send = async () => {
+      init?.signal?.throwIfAborted();
+      const token = requireAccessToken(session);
+      const headers = new Headers(init?.headers);
+      headers.set('Authorization', `Bearer ${token}`);
+      const response = await fetch(input, { ...init, headers });
+      const error = await readTokenError(response);
+      if (error?.errcode === 'M_USER_LOCKED' && sessionStore.getAccessToken(session) === token) {
+        onFailure?.('locked');
+      }
+      return { token, response, error };
+    };
+
+    const { token, response, error } = await send();
+    if (response.status !== 401 || error?.errcode !== 'M_UNKNOWN_TOKEN') return response;
+
+    init?.signal?.throwIfAborted();
+    const result = await resolveTokenFailure(request, session, token, error.soft_logout === true);
+    if (result === 'retry') return (await send()).response;
+    if (result !== 'expired' && sessionStore.getAccessToken(session) === token) onFailure?.(result);
+    return response;
   });
 }
 
