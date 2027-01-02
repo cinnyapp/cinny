@@ -87,7 +87,7 @@ export const login = async (
   }
 
   const requestJSON = getJSONRequest(url);
-  const postLoginEndpoint = postLogin({ body });
+  const postLoginEndpoint = postLogin({ body: { ...body, refresh_token: true } });
   const response = await requestJSON(postLoginEndpoint);
   const [loginError, loginResult] = await parseMatrixResp<PostLoginOK>(response);
 

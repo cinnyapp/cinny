@@ -60,7 +60,9 @@ export const register = async (
   requestData: PostRegisterBody
 ): Promise<RegisterResult> => {
   const requestJSON = getJSONRequest(baseUrl);
-  const response = await requestJSON(postRegister({ body: requestData }));
+  const response = await requestJSON(
+    postRegister({ body: { ...requestData, refresh_token: true } })
+  );
   const [registerError, registerResult] = await parseMatrixResp<PostRegisterOK>(response);
 
   if (registerError) {
