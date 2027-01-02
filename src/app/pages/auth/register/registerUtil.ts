@@ -15,7 +15,6 @@ import {
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useSetAtom } from 'jotai';
 import { LoginPathSearchParams } from '../../paths';
 import { ErrorCode } from '../../../cs-errorcode';
 import {
@@ -27,7 +26,7 @@ import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
 import { AuthResponse } from '../../../utils/matrix-uia';
 import { getJSONRequest } from '../../../../client/request';
 import { sessionStore } from '../../../../client/sessions';
-import { sessionUserIdAtom } from '../../../state/sessions';
+import { sessionManager } from '../../../../client/sessionManager';
 
 export enum RegisterError {
   UserTaken = 'UserTaken',
@@ -149,7 +148,6 @@ export const register = async (
 
 export const useRegisterComplete = () => {
   const navigate = useNavigate();
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const handleRegisterComplete = useCallback(
     async (data: CustomRegisterResponse) => {
@@ -168,7 +166,7 @@ export const useRegisterComplete = () => {
           expiresInMs: response.expires_in_ms,
           refreshToken: response.refresh_token,
         });
-        setSessionUserId(userId);
+        sessionManager.select(userId);
 
         const afterLoginRedirectPath = getAfterLoginRedirectPath();
         deleteAfterLoginRedirectPath();
@@ -184,7 +182,7 @@ export const useRegisterComplete = () => {
         );
       }
     },
-    [navigate, setSessionUserId]
+    [navigate]
   );
 
   return handleRegisterComplete;

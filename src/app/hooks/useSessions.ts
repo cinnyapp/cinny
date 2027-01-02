@@ -8,8 +8,11 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import { createContext, useContext } from 'react';
+import { sessionManager } from '../../client/sessionManager';
 import { Session, sessionStore } from '../../client/sessions';
 import { useObservableValue } from './useObservableValue';
+
+export const useActiveSession = () => useObservableValue(sessionManager.activeSession);
 
 export const useSessions = () => useObservableValue(sessionStore.sessions);
 

@@ -28,7 +28,6 @@ import {
 } from 'folds';
 import FocusTrap from 'focus-trap-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useSetAtom } from 'jotai';
 import { getMxIdLocalPart, getMxIdServer, isUserId } from '../../../utils/matrix';
 import { EMAIL_REGEX } from '../../../utils/regex';
 import { useAutoDiscoveryInfo } from '../../../hooks/useAutoDiscoveryInfo';
@@ -41,7 +40,7 @@ import { FieldError } from '../FiledError';
 import { getHomePath, getResetPasswordPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { getInitialDeviceDisplayName } from '../../../utils/user-agent';
-import { sessionUserIdAtom } from '../../../state/sessions';
+import { sessionManager } from '../../../../client/sessionManager';
 import { sessionStore } from '../../../../client/sessions';
 
 function UsernameHint({ server }: { server: string }) {
@@ -121,7 +120,6 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
   const clientConfig = useClientConfig();
 
   const navigate = useNavigate();
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const serverDiscovery = useAutoDiscoveryInfo();
   const baseUrl = serverDiscovery['m.homeserver'].base_url;
@@ -133,7 +131,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
   const handleLoginComplete = useLoginComplete();
 
   const openExisting = (userId: string) => {
-    setSessionUserId(userId);
+    sessionManager.select(userId);
     navigate(getHomePath(), { replace: true });
   };
 

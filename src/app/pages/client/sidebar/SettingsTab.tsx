@@ -23,9 +23,8 @@ import {
   Text,
   toRem,
 } from 'folds';
-import { useNavigate } from 'react-router-dom';
+import { useHref, useNavigate } from 'react-router-dom';
 import FocusTrap from 'focus-trap-react';
-import { useSetAtom } from 'jotai';
 import { SidebarItem, SidebarItemTooltip, SidebarAvatar } from '../../../components/sidebar';
 import { UserAvatar } from '../../../components/user-avatar';
 import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
@@ -36,10 +35,10 @@ import { useUserProfile, useUserProfileRequest } from '../../../hooks/useUserPro
 import { Modal500 } from '../../../components/Modal500';
 import { useClient } from '../../../hooks/useClient';
 import { mxcToHttp } from '../../../../client/mxcToHttp';
-import { getRootPath } from '../../pathUtils';
+import { getHomePath, getRootPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { useSession, useSessions } from '../../../hooks/useSessions';
-import { sessionUserIdAtom } from '../../../state/sessions';
+import { sessionManager } from '../../../../client/sessionManager';
 import { Session } from '../../../../client/sessions';
 import { getSessionJSONRequest } from '../../../../client/request';
 
@@ -49,10 +48,9 @@ type AccountTileProps = {
 function AccountTile({ session }: AccountTileProps) {
   const { userId } = session;
 
+  const home = useHref(getHomePath());
   const currentSession = useSession();
   const currentSelected = userId === currentSession.userId;
-
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const request = useMemo(() => getSessionJSONRequest(session), [session]);
   const profile = useUserProfileRequest(userId, request);
@@ -76,8 +74,10 @@ function AccountTile({ session }: AccountTileProps) {
       onClick={
         currentSelected
           ? undefined
-          : () => {
-              setSessionUserId(userId);
+          : async () => {
+              const closed = await sessionManager.prepareSwitch(userId);
+              if (!closed) return;
+              window.history.replaceState(window.history.state, '', home);
               // TODO: remove it one we move atoms per account
               window.location.reload();
             }

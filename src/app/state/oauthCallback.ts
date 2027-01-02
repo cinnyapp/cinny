@@ -1,13 +1,13 @@
 import { atom } from 'jotai';
 import { handleOAuthCallback } from '../../client/oauth/callback';
 import { revokeToken } from '../../client/oauth/revocation';
+import { sessionManager } from '../../client/sessionManager';
 import { sessionStore } from '../../client/sessions';
 import {
   deleteAfterLoginRedirectPath,
   getAfterLoginRedirectPath,
 } from '../pages/afterLoginRedirectPath';
 import { getHomePath, getOriginBaseUrl, withOriginBaseUrl } from '../pages/pathUtils';
-import { sessionUserIdAtom } from './sessions';
 
 type CallbackState =
   | { status: 'idle' | 'loading' | 'success' }
@@ -25,11 +25,11 @@ export const oauthCallbackAtom = atom(
       const result = await handleOAuthCallback(getOriginBaseUrl(), params);
       const { revocationEndpoint, ...session } = result;
       const added = await sessionStore.add(session);
-      set(sessionUserIdAtom, session.userId);
       if (!added) {
         await revokeToken(revocationEndpoint, session.clientId, session.refreshToken);
       }
 
+      sessionManager.select(session.userId);
       const path = getAfterLoginRedirectPath() ?? getHomePath();
       deleteAfterLoginRedirectPath();
       window.history.replaceState(window.history.state, '', withOriginBaseUrl(baseUrl, path));

@@ -12,7 +12,6 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { postLogin, PostLoginBody, PostLoginOK } from 'neurone/lib/api/matrix/client/v3/login';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
-import { useSetAtom } from 'jotai';
 import { postLogout } from 'neurone/lib/api/matrix/client/v3/logout';
 import { ClientConfig, clientAllowedServer } from '../../../hooks/useClientConfig';
 import { autoDiscovery, specVersions } from '../../../cs-api';
@@ -24,7 +23,7 @@ import {
 import { getHomePath } from '../../pathUtils';
 import { getAuthJSONRequest, getJSONRequest } from '../../../../client/request';
 import { sessionStore } from '../../../../client/sessions';
-import { sessionUserIdAtom } from '../../../state/sessions';
+import { sessionManager } from '../../../../client/sessionManager';
 
 export enum GetBaseUrlError {
   NotAllow = 'NotAllow',
@@ -120,7 +119,6 @@ export const login = async (
 
 export const useLoginComplete = () => {
   const navigate = useNavigate();
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const handleLoginComplete = useCallback(
     async ({ response, baseUrl }: CustomLoginResponse) => {
@@ -132,7 +130,7 @@ export const useLoginComplete = () => {
         expiresInMs: response.expires_in_ms,
         refreshToken: response.refresh_token,
       });
-      setSessionUserId(response.user_id);
+      sessionManager.select(response.user_id);
 
       if (!added) {
         const request = getAuthJSONRequest(baseUrl, response.access_token);
@@ -143,7 +141,7 @@ export const useLoginComplete = () => {
       deleteAfterLoginRedirectPath();
       navigate(afterLoginRedirectUrl ?? getHomePath(), { replace: true });
     },
-    [navigate, setSessionUserId]
+    [navigate]
   );
 
   return handleLoginComplete;
