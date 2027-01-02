@@ -40,7 +40,7 @@ import {
   createNotificationsObservable,
 } from './context';
 import { createStorage } from './storage';
-import { getAuthJSONRequest } from './request';
+import { getSessionJSONRequest } from './request';
 import { createSync, createSyncController } from './sync';
 import { GetTxnId, getTxnIdFunc } from './txn';
 import { createTimelines } from './room';
@@ -66,7 +66,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
 
   const { storage, deleteStorage, disconnectStorage } = await createStorage(session);
 
-  const requestAuthJSON: MatrixRequest = getAuthJSONRequest(session.baseUrl, session.accessToken);
+  const requestAuthJSON: MatrixRequest = getSessionJSONRequest(session);
 
   const { machine, deleteCryptoStorage, closeMachine } = await initializeCrypto(
     session,

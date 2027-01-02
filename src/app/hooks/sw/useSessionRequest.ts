@@ -8,7 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import { useEffect } from 'react';
-import { Session } from '../../../client/sessions';
+import { Session, getSessionAccessToken } from '../../../client/sessions';
 
 const getServiceWorker = () => {
   if ('serviceWorker' in navigator) {
@@ -25,18 +25,21 @@ export const useSessionRequest = (sessions: Session[], userId?: string) => {
       const { type, id, origin } = ev.data ?? {};
 
       const session =
-        userSession && userSession.baseUrl.startsWith(origin)
+        userSession && new URL(userSession.baseUrl).origin === origin
           ? userSession
-          : sessions.find((s) => s.baseUrl.startsWith(origin));
+          : sessions.find((s) => new URL(s.baseUrl).origin === origin);
 
       if (!session) return;
 
       if (type === 'session-request') {
+        const accessToken = getSessionAccessToken(session);
+        if (!accessToken) return;
+
         getServiceWorker()?.controller?.postMessage({
           type: 'session-request',
           id,
           baseUrl: session.baseUrl,
-          accessToken: session.accessToken,
+          accessToken,
         });
         // sendSessionToSW();
       }

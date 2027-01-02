@@ -667,10 +667,7 @@ export class CallWidgetDriver extends WidgetDriver {
       throw new Error('Failed to upload file. Unsupported file type');
     }
 
-    const request = getAuthUploadRequest<PostUploadOK>(
-      this.ct.session.baseUrl,
-      this.ct.session.accessToken
-    );
+    const request = getAuthUploadRequest<PostUploadOK>(this.ct.session);
     const [err, result] = await request(postUpload({ body: file }));
     if (err) {
       throw err;

@@ -16,12 +16,12 @@ import {
   getStoredSessions,
   removeFallbackSession,
   Session,
-  Sessions,
+  StoredSession,
   userHasSession,
 } from '../../client/sessions';
 import { setLocalStorageItem } from '../../client/localStorage';
 
-const baseSessionsAtom = atomWithLocalStorage<Sessions>(
+const baseStoredSessionsAtom = atomWithLocalStorage<StoredSession[]>(
   CLIENT_SESSIONS_STORE_KEY,
   (key) => {
     const sessions = getStoredSessions();
@@ -44,11 +44,11 @@ const baseSessionsAtom = atomWithLocalStorage<Sessions>(
 
 export type SessionsAction = {
   type: 'PUT';
-  session: Session;
+  session: StoredSession;
 };
 
-export const sessionsAtom = atom<Sessions, [SessionsAction], undefined>(
-  (get) => get(baseSessionsAtom),
+export const storedSessionsAtom = atom<StoredSession[], [SessionsAction], undefined>(
+  (get) => get(baseStoredSessionsAtom),
   (_, set, action) => {
     if (action.type === 'PUT') {
       const sessions = getStoredSessions();
@@ -60,16 +60,28 @@ export const sessionsAtom = atom<Sessions, [SessionsAction], undefined>(
       } else {
         sessions.splice(sessionIndex, 1, action.session);
       }
-      set(baseSessionsAtom, sessions);
+      set(baseStoredSessionsAtom, sessions);
     }
   }
 );
 
+export const sessionsAtom = atom<Session[]>((get) =>
+  get(storedSessionsAtom).map((session) => ({
+    userId: session.userId,
+    deviceId: session.deviceId,
+    baseUrl: session.baseUrl,
+    authType: session.authType,
+    clientId: session.clientId,
+    issuer: session.issuer,
+    fallbackSdkStores: session.fallbackSdkStores,
+  }))
+);
+
 export const sessionUserIdAtom = atom<string | undefined>(getLastActiveUserId());
 
-export const saveLoginSessionAtom = atom(null, (_, set, session: Session) => {
+export const saveLoginSessionAtom = atom(null, (_, set, session: StoredSession) => {
   const duplicate = userHasSession(session.userId);
-  if (!duplicate) set(sessionsAtom, { type: 'PUT', session });
+  if (!duplicate) set(storedSessionsAtom, { type: 'PUT', session });
   set(sessionUserIdAtom, session.userId);
   return { duplicate };
 });

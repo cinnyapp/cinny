@@ -26,7 +26,7 @@ import { getHomePath, getLoginPath, withSearchParam } from '../../pathUtils';
 import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
 import { AuthResponse } from '../../../utils/matrix-uia';
 import { getJSONRequest } from '../../../../client/request';
-import { sessionsAtom, sessionUserIdAtom } from '../../../state/sessions';
+import { storedSessionsAtom, sessionUserIdAtom } from '../../../state/sessions';
 
 export enum RegisterError {
   UserTaken = 'UserTaken',
@@ -148,7 +148,7 @@ export const register = async (
 
 export const useRegisterComplete = () => {
   const navigate = useNavigate();
-  const setSession = useSetAtom(sessionsAtom);
+  const setSession = useSetAtom(storedSessionsAtom);
   const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const handleRegisterComplete = useCallback(

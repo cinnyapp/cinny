@@ -12,11 +12,7 @@ import { createContext, useContext } from 'react';
 import { sessionsAtom } from '../state/sessions';
 import { Session } from '../../client/sessions';
 
-export const useSessions = () => {
-  const sessions = useAtomValue(sessionsAtom);
-
-  return sessions;
-};
+export const useSessions = () => useAtomValue(sessionsAtom);
 
 const SessionContext = createContext<Session | null>(null);
 export const SessionContextProvider = SessionContext.Provider;

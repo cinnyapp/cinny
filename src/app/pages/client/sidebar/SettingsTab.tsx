@@ -41,7 +41,7 @@ import { stopPropagation } from '../../../utils/keyboard';
 import { useSession, useSessions } from '../../../hooks/useSessions';
 import { sessionUserIdAtom } from '../../../state/sessions';
 import { Session } from '../../../../client/sessions';
-import { getAuthJSONRequest } from '../../../../client/request';
+import { getSessionJSONRequest } from '../../../../client/request';
 
 type AccountTileProps = {
   session: Session;
@@ -54,10 +54,7 @@ function AccountTile({ session }: AccountTileProps) {
 
   const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
-  const request = useMemo(
-    () => getAuthJSONRequest(session.baseUrl, session.accessToken),
-    [session]
-  );
+  const request = useMemo(() => getSessionJSONRequest(session), [session]);
   const profile = useUserProfileRequest(userId, request);
 
   const username = getMxIdLocalPart(userId) ?? userId;

@@ -17,16 +17,19 @@ export type Session = {
   baseUrl: string;
   userId: string;
   deviceId: string;
-  accessToken: string;
   authType?: 'oauth';
   clientId?: string;
   issuer?: string;
-  expiresInMs?: number;
-  refreshToken?: string;
   fallbackSdkStores?: boolean;
 };
 
-export type Sessions = Session[];
+export type SessionCredentials = {
+  accessToken: string;
+  refreshToken?: string;
+  expiresInMs?: number;
+};
+
+export type StoredSession = Session & SessionCredentials;
 export type SessionStoreName = {
   client: string;
   crypto: string;
@@ -55,14 +58,14 @@ export const removeFallbackSession = () => {
   localStorage.removeItem('cinny_device_id');
   localStorage.removeItem('cinny_access_token');
 };
-export const getFallbackSession = (): Session | undefined => {
+export const getFallbackSession = (): StoredSession | undefined => {
   const baseUrl = localStorage.getItem('cinny_hs_base_url');
   const userId = localStorage.getItem('cinny_user_id');
   const deviceId = localStorage.getItem('cinny_device_id');
   const accessToken = localStorage.getItem('cinny_access_token');
 
   if (baseUrl && userId && deviceId && accessToken) {
-    const session: Session = {
+    const session: StoredSession = {
       baseUrl,
       userId,
       deviceId,
@@ -105,18 +108,23 @@ export const getLastActiveUserId = (): string | undefined => {
   return userId;
 };
 
-export const getStoredSessions = (): Sessions =>
-  getLocalStorageItem<Sessions>(CLIENT_SESSIONS_STORE_KEY, []);
+export const getStoredSessions = (): StoredSession[] =>
+  getLocalStorageItem<StoredSession[]>(CLIENT_SESSIONS_STORE_KEY, []);
 
-export const getStoredSession = (userId: string): Session | undefined =>
+export const getStoredSession = (userId: string): StoredSession | undefined =>
   getStoredSessions().find((session) => session.userId === userId);
+
+export const getSessionAccessToken = (session: Session): string | undefined => {
+  const stored = getStoredSession(session.userId);
+  if (!stored || stored.deviceId !== session.deviceId || stored.baseUrl !== session.baseUrl) {
+    return undefined;
+  }
+  return stored.accessToken;
+};
 
 export const userHasSession = (userId: string): boolean => getStoredSession(userId) !== undefined;
 
-export const updateSessionTokens = (
-  userId: string,
-  tokens: Pick<Session, 'accessToken' | 'refreshToken' | 'expiresInMs'>
-): void => {
+export const updateSessionTokens = (userId: string, tokens: SessionCredentials): void => {
   const sessions = getStoredSessions();
   const session = sessions.find((s) => s.userId === userId);
   if (!session) return;

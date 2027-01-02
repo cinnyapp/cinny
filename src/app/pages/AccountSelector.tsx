@@ -34,7 +34,7 @@ import {
 } from './afterLoginRedirectPath';
 import { getLastActiveUserId, Session, setLastActiveUserId } from '../../client/sessions';
 import { OrDivider } from '../components/OrDivider';
-import { getAuthJSONRequest } from '../../client/request';
+import { getSessionJSONRequest } from '../../client/request';
 import { useUserProfileRequest } from '../hooks/useUserProfile';
 import { mxcToHttp } from '../../client/mxcToHttp';
 import { useSessionRequest } from '../hooks/sw/useSessionRequest';
@@ -48,10 +48,7 @@ function AccountCard({ session }: { session: Session }) {
   const [sessionUserId, setSessionUserId] = useAtom(sessionUserIdAtom);
   const lastUserId = getLastActiveUserId();
 
-  const request = useMemo(
-    () => getAuthJSONRequest(session.baseUrl, session.accessToken),
-    [session]
-  );
+  const request = useMemo(() => getSessionJSONRequest(session), [session]);
 
   const profile = useUserProfileRequest(userId, request);
 

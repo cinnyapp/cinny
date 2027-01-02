@@ -14,9 +14,10 @@ import {
   MatrixRequest,
   MatrixResponseResult,
 } from 'neurone/lib/matrix-request';
+import { Session, getSessionAccessToken } from './sessions';
 
-export function getJSONRequest(baseUrl: string): MatrixRequest {
-  const request = makeRequest(fetch, baseUrl, {
+export function getJSONRequest(baseUrl: string, fetchFn: typeof fetch = fetch): MatrixRequest {
+  const request = makeRequest(fetchFn, baseUrl, {
     headers: {
       'Content-Type': 'application/json',
       Accept: 'application/json',
@@ -38,6 +39,20 @@ export function getAuthJSONRequest(baseUrl: string, accessToken: string): Matrix
   return request;
 }
 
+function requireAccessToken(session: Session): string {
+  const accessToken = getSessionAccessToken(session);
+  if (!accessToken) throw new Error('Session is no longer available.');
+  return accessToken;
+}
+
+export function getSessionJSONRequest(session: Session): MatrixRequest {
+  return getJSONRequest(session.baseUrl, (input, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set('Authorization', `Bearer ${requireAccessToken(session)}`);
+    return fetch(input, { ...init, headers });
+  });
+}
+
 export type UploadProgress = {
   loaded: number;
   total: number;
@@ -51,8 +66,7 @@ type MediaRequest<D extends object, ED = MatrixErrorData> = (
 ) => Promise<MatrixResponseResult<D, ED>>;
 
 export function getAuthUploadRequest<D extends object, ED = MatrixErrorData>(
-  baseUrl: string,
-  accessToken: string,
+  session: Session,
   onProgress?: UploadProgressCallback
 ): MediaRequest<D, ED> {
   const request: MediaRequest<D, ED> = (endpoint, signal) =>
@@ -73,12 +87,14 @@ export function getAuthUploadRequest<D extends object, ED = MatrixErrorData>(
       let url: URL;
 
       try {
-        url = new URL(path, baseUrl);
+        const accessToken = requireAccessToken(session);
+        url = new URL(path, session.baseUrl);
         xhr.open(endpoint.method, url);
         xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
         xhr.setRequestHeader('Content-Type', contentType);
       } catch (e) {
         reject(e);
+        return;
       }
 
       xhr.upload.onprogress = (event) => {

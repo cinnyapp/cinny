@@ -120,11 +120,7 @@ export const useBindUploadAtom = (uploadAtom: UploadAtom, hideFilename?: boolean
   );
 
   const startUpload = useCallback(() => {
-    const request = getAuthUploadRequest<PostUploadOK>(
-      ct.session.baseUrl,
-      ct.session.accessToken,
-      handleProgress
-    );
+    const request = getAuthUploadRequest<PostUploadOK>(ct.session, handleProgress);
     const abortController = new AbortController();
 
     request(

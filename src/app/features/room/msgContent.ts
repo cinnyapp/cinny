@@ -46,7 +46,7 @@ const generateThumbnailContent = async (
   const thumbnailFile = encThumbData?.file ?? thumbnail;
   if (!thumbnailFile) throw new Error('Can not create thumbnail!');
 
-  const request = getAuthUploadRequest<PostUploadOK>(ct.session.baseUrl, ct.session.accessToken);
+  const request = getAuthUploadRequest<PostUploadOK>(ct.session);
   const [, data] = await request(postUpload({ body: thumbnailFile }));
   const thumbMxc = data?.content_uri;
   if (!thumbMxc) throw new Error('Failed when uploading thumbnail!');
