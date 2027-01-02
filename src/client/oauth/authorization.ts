@@ -5,6 +5,7 @@ export const PENDING_OAUTH_KEY = 'oauth-pending';
 
 export type PendingOAuth = {
   state: string;
+  reauthUserId?: string;
   verifier: string;
   deviceId: string;
   clientId: string;
@@ -25,7 +26,8 @@ export async function authorize(
   metadata: GetAuthMetadataOK,
   baseUrl: string,
   redirectUri: string,
-  createAccount = false
+  createAccount?: boolean,
+  reauth?: { userId: string; deviceId: string }
 ): Promise<URL> {
   const url = new URL(metadata.authorization_endpoint);
   if (url.protocol !== 'https:' || url.hash) {
@@ -33,7 +35,7 @@ export async function authorize(
   }
 
   const clientId = await registerClient(metadata.registration_endpoint, redirectUri);
-  const deviceId = base64Url(crypto.getRandomValues(new Uint8Array(16)));
+  const deviceId = reauth?.deviceId ?? base64Url(crypto.getRandomValues(new Uint8Array(16)));
   const state = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
@@ -52,6 +54,7 @@ export async function authorize(
 
   const pending: PendingOAuth = {
     state,
+    reauthUserId: reauth?.userId,
     verifier,
     deviceId,
     clientId,

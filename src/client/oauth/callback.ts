@@ -1,6 +1,7 @@
 import { getWhoami, GetWhoamiOK } from 'neurone/lib/api/matrix/client/v3/account';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { getAuthJSONRequest } from '../request';
+import { revokeToken } from './revocation';
 import { PENDING_OAUTH_KEY, PendingOAuth } from './authorization';
 
 type OAuthTokens = {
@@ -11,6 +12,7 @@ type OAuthTokens = {
 
 type OAuthCallbackResult = OAuthTokens & {
   authType: 'oauth';
+  reauthUserId?: string;
   revocationEndpoint: string;
   userId: string;
   baseUrl: string;
@@ -110,18 +112,30 @@ export async function handleOAuthCallback(
 
   const tokens = await exchangeCode(pending, code, redirectUri);
   const request = getAuthJSONRequest(baseUrl, tokens.accessToken);
-  const [error, account] = await parseMatrixResp<GetWhoamiOK>(await request(getWhoami({})));
-  if (error || typeof account?.user_id !== 'string' || !account.user_id) {
-    throw new Error(error?.data.error || 'Could not verify your Matrix account.');
-  }
-
-  if (account.device_id !== undefined && account.device_id !== deviceId) {
-    throw new Error('The server returned a different device ID.');
+  let userId: string;
+  try {
+    const [error, account] = await parseMatrixResp<GetWhoamiOK>(await request(getWhoami({})));
+    if (error || typeof account?.user_id !== 'string' || !account.user_id) {
+      throw new Error(error?.data.error || 'Could not verify your Matrix account.');
+    }
+    if (
+      (pending.reauthUserId || account.device_id !== undefined) &&
+      account.device_id !== deviceId
+    ) {
+      throw new Error('The server returned a different device ID.');
+    }
+    userId = account.user_id;
+  } catch (error) {
+    if (pending.reauthUserId) {
+      await revokeToken(pending.revocationEndpoint, clientId, tokens.refreshToken);
+    }
+    throw error;
   }
 
   return {
     authType: 'oauth',
-    userId: account.user_id,
+    userId,
+    reauthUserId: pending.reauthUserId,
     baseUrl,
     deviceId,
     clientId,

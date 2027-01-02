@@ -23,10 +23,17 @@ export const oauthCallbackAtom = atom(
 
     try {
       const result = await handleOAuthCallback(getOriginBaseUrl(), params);
-      const { revocationEndpoint, ...session } = result;
-      const added = await sessionStore.add(session);
+      const { revocationEndpoint, reauthUserId, ...session } = result;
+      const added = reauthUserId
+        ? await sessionStore.restoreExpired(reauthUserId, session)
+        : await sessionStore.add(session);
       if (!added) {
         await revokeToken(revocationEndpoint, session.clientId, session.refreshToken);
+        if (reauthUserId) {
+          throw new Error(
+            `Could not restore the expired session for ${reauthUserId}. Use the same account to login.`
+          );
+        }
       }
 
       sessionManager.select(session.userId);
@@ -36,7 +43,7 @@ export const oauthCallbackAtom = atom(
       set(callbackStateAtom, { status: 'success' });
     } catch (error) {
       const message =
-        error instanceof Error && error.message ? error.message : 'Could not sign in.';
+        error instanceof Error && error.message ? error.message : 'Login failed.';
       set(callbackStateAtom, { status: 'error', message });
     }
   }

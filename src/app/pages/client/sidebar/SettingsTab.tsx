@@ -35,6 +35,8 @@ import { useUserProfile, useUserProfileRequest } from '../../../hooks/useUserPro
 import { Modal500 } from '../../../components/Modal500';
 import { useClient } from '../../../hooks/useClient';
 import { mxcToHttp } from '../../../../client/mxcToHttp';
+import { startReauthentication } from '../../auth/reauth/reauthUtil';
+import { REAUTH_PATH } from '../../paths';
 import { getHomePath, getRootPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { useSession, useSessions } from '../../../hooks/useSessions';
@@ -49,6 +51,7 @@ function AccountTile({ session }: AccountTileProps) {
   const { userId } = session;
 
   const home = useHref(getHomePath());
+  const reauthPath = useHref(REAUTH_PATH);
   const currentSession = useSession();
   const currentSelected = userId === currentSession.userId;
 
@@ -72,12 +75,13 @@ function AccountTile({ session }: AccountTileProps) {
       size="400"
       radii="300"
       onClick={
-        currentSelected || session.expired
+        currentSelected
           ? undefined
           : async () => {
               const closed = await sessionManager.prepareSwitch(userId);
               if (!closed) return;
-              window.history.replaceState(window.history.state, '', home);
+              const path = session.expired ? startReauthentication(reauthPath, session) : home;
+              window.history.replaceState(window.history.state, '', path);
               // TODO: remove it one we move atoms per account
               window.location.reload();
             }

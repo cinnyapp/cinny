@@ -206,6 +206,25 @@ class SessionStore {
     return this.update((sessions) => SessionStore.insert(sessions, session));
   }
 
+  restoreExpired(userId: string, session: StoredSession): Promise<boolean> {
+    return this.update((sessions) => {
+      const index = sessions.findIndex((stored) => stored.userId === userId);
+      const previous = sessions[index];
+      if (
+        !previous?.expired ||
+        !session.accessToken ||
+        !matchesSession(previous, session) ||
+        previous.authType !== session.authType ||
+        previous.issuer !== session.issuer
+      ) {
+        return false;
+      }
+
+      sessions.splice(index, 1, { ...session, fallbackSdkStores: previous.fallbackSdkStores });
+      return true;
+    });
+  }
+
   async migrate(): Promise<void> {
     if (!getFallbackSession()) return;
     await this.update((sessions) => {

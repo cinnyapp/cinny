@@ -90,7 +90,8 @@ export async function resolveTokenFailure(
     if (session.authType === 'oauth') return 'logout';
   }
 
-  if (softLogout || (result.type === 'failed' && result.softLogout)) {
+  const shouldSoftLogout = result.type === 'failed' ? result.softLogout : softLogout;
+  if (shouldSoftLogout) {
     await sessionStore.expire(session, rejectedToken);
     return 'expired';
   }

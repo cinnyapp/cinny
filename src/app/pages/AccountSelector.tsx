@@ -21,6 +21,8 @@ import {
   getRegisterPath,
   getRootPath,
 } from './pathUtils';
+import { startReauthentication } from './auth/reauth/reauthUtil';
+import { REAUTH_PATH } from './paths';
 import { getMxIdLocalPart, getMxIdServer } from '../utils/matrix';
 import { UserAvatar } from '../components/user-avatar';
 import { SessionContextProvider, useActiveSession, useSessions } from '../hooks/useSessions';
@@ -64,6 +66,10 @@ function AccountCard({ session }: { session: Session }) {
     : undefined;
 
   const handleClick = () => {
+    if (session.expired) {
+      navigate(startReauthentication(REAUTH_PATH, session));
+      return;
+    }
     sessionManager.select(userId);
     const path = getAfterLoginRedirectPath();
     if (path) deleteAfterLoginRedirectPath();
@@ -78,7 +84,6 @@ function AccountCard({ session }: { session: Session }) {
       alignItems="Stretch"
       as="button"
       type="button"
-      disabled={session.expired}
       onClick={handleClick}
     >
       <SettingTile
