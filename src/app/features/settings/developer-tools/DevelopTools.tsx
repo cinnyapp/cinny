@@ -23,6 +23,7 @@ import {
 } from '../../../components/AccountDataEditor';
 import { copyToClipboard } from '../../../utils/dom';
 import { useClient } from '../../../hooks/useClient';
+import { sessionStore } from '../../../../client/sessions';
 import { AccountData } from './AccountData';
 
 type DeveloperToolsProps = {
@@ -110,7 +111,10 @@ export function DeveloperTools({ requestClose }: DeveloperToolsProps) {
                       description="Copy access token to clipboard."
                       after={
                         <Button
-                          onClick={() => copyToClipboard(ct.session.accessToken)}
+                          onClick={() => {
+                            const accessToken = sessionStore.getAccessToken(ct.session);
+                            if (accessToken) copyToClipboard(accessToken);
+                          }}
                           variant="Secondary"
                           fill="Soft"
                           size="300"

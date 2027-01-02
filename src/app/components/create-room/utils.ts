@@ -10,6 +10,7 @@ Please see LICENSE file in root of repository for full details.
 import {
   CreateRoomStateEvent,
   postCreateRoom,
+  CreationContent,
   PostCreateRoomBody,
   PostCreateRoomOK,
 } from 'neurone/lib/api/matrix/client/v3/createRoom';
@@ -26,8 +27,8 @@ const createRoomCreationContent = (
   type: RoomType | undefined,
   allowFederation: boolean,
   additionalCreators: string[] | undefined
-): object => {
-  const content: Record<string, any> = {};
+): CreationContent => {
+  const content: CreationContent = {};
   if (typeof type === 'string') {
     content.type = type;
   }

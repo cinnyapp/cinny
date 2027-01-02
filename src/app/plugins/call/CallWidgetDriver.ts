@@ -39,7 +39,7 @@ import {
 } from 'neurone/lib/api/matrix/client/v3/rooms';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { putSendToDevice } from 'neurone/lib/api/matrix/client/v3/sendToDevice';
-import { postUpload, PostUploadOK } from 'neurone/lib/api/matrix/media/v3/upload';
+import { postUpload } from 'neurone/lib/api/matrix/media/v3/upload';
 import { getConfig, GetConfigOK } from 'neurone/lib/api/matrix/client/v1/media';
 import { postSearch, PostSearchOK } from 'neurone/lib/api/matrix/client/v3/userDirectory';
 import {
@@ -55,12 +55,11 @@ import {
 import { QueryRange } from 'neurone/lib/storage/collection';
 import { MatrixEndpointStruct } from 'neurone/lib/api/MatrixEndpoint';
 import { ClientEventWithoutRoomId } from 'neurone/lib/api/types';
-import { getCallCapabilities } from './utils';
+import { getCallCapabilities, toWidgetEvent } from './utils';
 import { downloadMedia, getMxIdServer } from '../../utils/matrix';
 import { ClientContext } from '../../../client/context';
 import { MessageEvent } from '../../../types/matrix/room';
 import { mxcToHttp } from '../../../client/mxcToHttp';
-import { getAuthUploadRequest } from '../../../client/request';
 import { getJoinRoomMemberId, getJoinRoomStateId } from '../../../client/storage/collections';
 import { MAX_UNICODE } from '../../../client/storage';
 import { rContent } from '../../../client/reader';
@@ -416,12 +415,7 @@ export class CallWidgetDriver extends WidgetDriver {
   public async readStickyEvents(roomId: string): Promise<IRoomEvent[]> {
     const eventObjs = await this.ct.storage.joinRoomSticky.read.queryIndex('roomId', roomId);
 
-    return eventObjs.map(({ event }) => ({
-      room_id: roomId,
-      ...event,
-      content: event.content as Record<string, unknown>,
-      unsigned: event.unsigned as Record<string, unknown>,
-    }));
+    return eventObjs.map(({ event }) => toWidgetEvent(roomId, event));
   }
 
   public async readRoomTimeline(
@@ -471,12 +465,7 @@ export class CallWidgetDriver extends WidgetDriver {
       }
     }
 
-    return resultEvents.map((evt) => ({
-      room_id: roomId,
-      ...evt,
-      content: evt.content as Record<string, unknown>,
-      unsigned: evt.unsigned as Record<string, unknown>,
-    }));
+    return resultEvents.map((evt) => toWidgetEvent(roomId, evt));
   }
 
   public async readRoomState(
@@ -495,12 +484,7 @@ export class CallWidgetDriver extends WidgetDriver {
               )
             );
 
-      return stateObjs.map((stateObj) => ({
-        ...stateObj.event,
-        room_id: roomId,
-        content: stateObj.event.content as Record<string, unknown>,
-        unsigned: stateObj.event.unsigned as Record<string, unknown>,
-      }));
+      return stateObjs.map((stateObj) => toWidgetEvent(roomId, stateObj.event));
     }
 
     const stateObj =
@@ -510,16 +494,7 @@ export class CallWidgetDriver extends WidgetDriver {
             getJoinRoomStateId(roomId, eventType, stateKey ?? '')
           );
     if (!stateObj) return [];
-    const { event: stateEvent } = stateObj;
-
-    return [
-      {
-        ...stateEvent,
-        room_id: roomId,
-        content: stateEvent.content as Record<string, unknown>,
-        unsigned: stateEvent.unsigned as Record<string, unknown>,
-      },
-    ];
+    return [toWidgetEvent(roomId, stateObj.event)];
   }
 
   public async readEventRelations(
@@ -570,12 +545,7 @@ export class CallWidgetDriver extends WidgetDriver {
       );
       const clientEvents = fulfilledPromiseSettledResult(await Promise.allSettled(pending));
       return {
-        chunk: clientEvents.map((evt) => ({
-          room_id: targetRoomId,
-          ...evt,
-          content: evt.content as Record<string, unknown>,
-          unsigned: evt.unsigned as Record<string, unknown>,
-        })),
+        chunk: clientEvents.map((evt) => toWidgetEvent(targetRoomId, evt)),
         prevBatch: result.prev_batch,
         nextBatch: result.next_batch,
       };
@@ -667,11 +637,7 @@ export class CallWidgetDriver extends WidgetDriver {
       throw new Error('Failed to upload file. Unsupported file type');
     }
 
-    const request = getAuthUploadRequest<PostUploadOK>(
-      this.ct.session.baseUrl,
-      this.ct.session.accessToken
-    );
-    const [err, result] = await request(postUpload({ body: file }));
+    const [err, result] = await this.ct.requestUpload(postUpload({ body: file }));
     if (err) {
       throw err;
     }

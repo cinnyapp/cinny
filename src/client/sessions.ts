@@ -7,9 +7,8 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
+import { ObservableValue } from 'neurone/lib/utils/observable';
 import { getLocalStorageItem, setLocalStorageItem } from './localStorage';
-
-export const CLIENT_SESSIONS_STORE_KEY = 'client-sessions';
 
 const LAST_ACTIVE_USERID = 'last-active-userId';
 
@@ -17,13 +16,20 @@ export type Session = {
   baseUrl: string;
   userId: string;
   deviceId: string;
-  accessToken: string;
-  expiresInMs?: number;
-  refreshToken?: string;
+  expired?: boolean;
+  authType?: 'oauth';
+  clientId?: string;
+  issuer?: string;
   fallbackSdkStores?: boolean;
 };
 
-export type Sessions = Session[];
+export type SessionCredentials = {
+  accessToken: string;
+  refreshToken?: string;
+  expiresInMs?: number;
+};
+
+export type StoredSession = Session & SessionCredentials;
 export type SessionStoreName = {
   client: string;
   crypto: string;
@@ -46,20 +52,20 @@ export function setFallbackSession(
   localStorage.setItem('cinny_user_id', userId);
   localStorage.setItem('cinny_hs_base_url', baseUrl);
 }
-export const removeFallbackSession = () => {
+const removeFallbackSession = () => {
   localStorage.removeItem('cinny_hs_base_url');
   localStorage.removeItem('cinny_user_id');
   localStorage.removeItem('cinny_device_id');
   localStorage.removeItem('cinny_access_token');
 };
-export const getFallbackSession = (): Session | undefined => {
+const getFallbackSession = (): StoredSession | undefined => {
   const baseUrl = localStorage.getItem('cinny_hs_base_url');
   const userId = localStorage.getItem('cinny_user_id');
   const deviceId = localStorage.getItem('cinny_device_id');
   const accessToken = localStorage.getItem('cinny_access_token');
 
   if (baseUrl && userId && deviceId && accessToken) {
-    const session: Session = {
+    const session: StoredSession = {
       baseUrl,
       userId,
       deviceId,
@@ -102,18 +108,160 @@ export const getLastActiveUserId = (): string | undefined => {
   return userId;
 };
 
-export const userHasSession = (userId: string): boolean => {
-  const sessions = getLocalStorageItem<Sessions>(CLIENT_SESSIONS_STORE_KEY, []);
+const matchesSession = (stored: Session, session: Session): boolean =>
+  stored.userId === session.userId &&
+  stored.deviceId === session.deviceId &&
+  stored.baseUrl === session.baseUrl;
 
-  return sessions.some((s) => s.userId === userId);
-};
+class SessionStore {
+  private readonly key = 'client-sessions';
 
-export const removeSession = (session: Session): void => {
-  const sessions = getLocalStorageItem<Sessions>(CLIENT_SESSIONS_STORE_KEY, []);
+  private readonly publisherKey = 'SESSION_STORE_PUBLISHER';
 
-  const newSessions = sessions.filter((s) => s.userId !== session.userId);
+  readonly sessions = new ObservableValue<Session[]>([], this.publisherKey);
 
-  setLocalStorageItem(CLIENT_SESSIONS_STORE_KEY, newSessions);
+  constructor() {
+    this.publishSessions(this.read());
 
-  setLastActiveUserId(undefined);
-};
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === this.key || event.key === null) this.publishSessions(this.read());
+    };
+    window.addEventListener('storage', onStorage);
+    this.sessions.onDispose(this.publisherKey, () => {
+      window.removeEventListener('storage', onStorage);
+    });
+  }
+
+  private read(): StoredSession[] {
+    return getLocalStorageItem<StoredSession[]>(this.key, []);
+  }
+
+  private publishSessions(storedSessions: StoredSession[]): void {
+    const current = this.sessions.read;
+    const sessions = storedSessions.map((stored) => {
+      const previous = current.find((session) => session.userId === stored.userId);
+      if (
+        previous &&
+        matchesSession(previous, stored) &&
+        previous.expired === stored.expired &&
+        previous.authType === stored.authType &&
+        previous.clientId === stored.clientId &&
+        previous.issuer === stored.issuer &&
+        previous.fallbackSdkStores === stored.fallbackSdkStores
+      ) {
+        return previous;
+      }
+
+      const { userId, deviceId, baseUrl, expired, authType, clientId, issuer, fallbackSdkStores } =
+        stored;
+      return { userId, deviceId, baseUrl, expired, authType, clientId, issuer, fallbackSdkStores };
+    });
+    if (
+      sessions.length !== current.length ||
+      sessions.some((session, i) => session !== current[i])
+    ) {
+      this.sessions.publish(this.publisherKey, sessions);
+    }
+  }
+
+  get(session: string | Session): StoredSession | undefined {
+    return this.read().find((stored) =>
+      typeof session === 'string' ? stored.userId === session : matchesSession(stored, session)
+    );
+  }
+
+  getAccessToken(session: Session): string | undefined {
+    const stored = this.get(session);
+    return stored?.expired ? undefined : stored?.accessToken;
+  }
+
+  expire(session: Session, rejectedToken: string): Promise<boolean> {
+    return this.update((sessions) => {
+      const stored = sessions.find((item) => matchesSession(item, session));
+      if (!stored || stored.expired || stored.accessToken !== rejectedToken) return false;
+      stored.expired = true;
+      return true;
+    });
+  }
+
+  private async update(change: (sessions: StoredSession[]) => boolean): Promise<boolean> {
+    const commit = async () => {
+      const sessions = this.read();
+      if (!change(sessions)) return false;
+      setLocalStorageItem(this.key, sessions);
+      this.publishSessions(sessions);
+      return true;
+    };
+
+    return navigator.locks ? navigator.locks.request(this.key, commit) : commit();
+  }
+
+  private static insert(sessions: StoredSession[], session: StoredSession): boolean {
+    if (sessions.some((stored) => stored.userId === session.userId)) return false;
+    sessions.push(session);
+    return true;
+  }
+
+  add(session: StoredSession): Promise<boolean> {
+    return this.update((sessions) => SessionStore.insert(sessions, session));
+  }
+
+  restoreExpired(userId: string, session: StoredSession): Promise<boolean> {
+    return this.update((sessions) => {
+      const index = sessions.findIndex((stored) => stored.userId === userId);
+      const previous = sessions[index];
+      if (
+        !previous?.expired ||
+        !session.accessToken ||
+        !matchesSession(previous, session) ||
+        previous.authType !== session.authType ||
+        previous.issuer !== session.issuer
+      ) {
+        return false;
+      }
+
+      sessions.splice(index, 1, { ...session, fallbackSdkStores: previous.fallbackSdkStores });
+      return true;
+    });
+  }
+
+  async migrate(): Promise<void> {
+    if (!getFallbackSession()) return;
+    await this.update((sessions) => {
+      const fallback = getFallbackSession();
+      return fallback ? SessionStore.insert(sessions, fallback) : false;
+    });
+    removeFallbackSession();
+  }
+
+  updateTokens(previous: StoredSession, tokens: SessionCredentials): Promise<boolean> {
+    return this.update((sessions) => {
+      const session = sessions.find((stored) => matchesSession(stored, previous));
+      if (
+        !session ||
+        session.expired ||
+        session.accessToken !== previous.accessToken ||
+        session.refreshToken !== previous.refreshToken
+      ) {
+        return false;
+      }
+
+      session.accessToken = tokens.accessToken;
+      if (tokens.refreshToken !== undefined) session.refreshToken = tokens.refreshToken;
+      if (tokens.expiresInMs !== undefined) session.expiresInMs = tokens.expiresInMs;
+      return true;
+    });
+  }
+
+  async remove(session: Session): Promise<void> {
+    const removed = await this.update((sessions) => {
+      const index = sessions.findIndex((stored) => matchesSession(stored, session));
+      if (index === -1) return false;
+      sessions.splice(index, 1);
+      return true;
+    });
+    if (removed && getLastActiveUserId() === session.userId) setLastActiveUserId(undefined);
+  }
+}
+
+export const sessionStore = new SessionStore();

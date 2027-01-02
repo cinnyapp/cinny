@@ -571,13 +571,11 @@ export const MessageReportItem = as<
   const [reportState, reportMessage] = useAsyncCallback(
     useCallback(
       async (score: number, reason: string) => {
+        const body = { reason, score };
         const resp = await ct.requestAuthJSON(
           postReportEventId({
             pathParams: { roomId, eventId },
-            body: {
-              reason,
-              score,
-            },
+            body,
           })
         );
         const [err] = await parseMatrixResp(resp);

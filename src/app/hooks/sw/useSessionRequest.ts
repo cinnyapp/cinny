@@ -8,43 +8,72 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import { useEffect } from 'react';
-import { Session } from '../../../client/sessions';
+import { Session, sessionStore } from '../../../client/sessions';
+import { getJSONRequest } from '../../../client/request';
+import { sessionManager } from '../../../client/sessionManager';
+import { resolveTokenFailure } from '../../../client/tokenManager';
+import type { SessionInfo, SessionRequest } from '../../../sw.types';
 
-const getServiceWorker = () => {
-  if ('serviceWorker' in navigator) {
-    return navigator.serviceWorker;
+function getMediaSession(session: Session): SessionInfo | undefined {
+  const { userId, deviceId, baseUrl } = session;
+  const accessToken = sessionStore.getAccessToken(session);
+  return accessToken ? { userId, deviceId, baseUrl, accessToken } : undefined;
+}
+
+async function retryMediaSession(
+  session: Session,
+  rejected: NonNullable<SessionRequest['rejected']>
+): Promise<SessionInfo | undefined> {
+  const { userId, deviceId, baseUrl, accessToken, error, softLogout } = rejected;
+  if (session.userId !== userId || session.deviceId !== deviceId || session.baseUrl !== baseUrl) {
+    return undefined;
   }
+
+  const active = sessionManager.activeSession.read;
+  const result =
+    error === 'M_USER_LOCKED'
+      ? 'locked'
+      : await resolveTokenFailure(
+          getJSONRequest(baseUrl),
+          session,
+          accessToken,
+          softLogout === true
+        );
+  if (sessionManager.activeSession.read !== active) return undefined;
+  if (result === 'retry') return getMediaSession(session);
+  if (result === 'expired' || active.status !== 'active' || active.session !== session)
+    return undefined;
+
+  if (sessionStore.getAccessToken(session) === accessToken) await sessionManager.deactivate(result);
   return undefined;
-};
+}
 
 export const useSessionRequest = (sessions: Session[], userId?: string) => {
   useEffect(() => {
-    const userSession = sessions.find((s) => s.userId === userId);
+    const worker = navigator.serviceWorker;
+    if (!worker) return undefined;
 
-    const handleSWMessages = (ev: MessageEvent<any>) => {
-      const { type, id, origin } = ev.data ?? {};
+    const handleSWMessages = async (ev: MessageEvent<SessionRequest>) => {
+      if (ev.data?.type !== 'session-request' || !ev.source || ev.source !== worker.controller)
+        return;
 
+      const { id, origin, rejected } = ev.data;
+      const matches = (s: Session) => !s.expired && new URL(s.baseUrl).origin === origin;
       const session =
-        userSession && userSession.baseUrl.startsWith(origin)
-          ? userSession
-          : sessions.find((s) => s.baseUrl.startsWith(origin));
-
-      if (!session) return;
-
-      if (type === 'session-request') {
-        getServiceWorker()?.controller?.postMessage({
-          type: 'session-request',
-          id,
-          baseUrl: session.baseUrl,
-          accessToken: session.accessToken,
-        });
-        // sendSessionToSW();
+        sessions.find((s) => s.userId === userId && matches(s)) ?? sessions.find(matches);
+      let info;
+      if (session) {
+        info = rejected
+          ? await retryMediaSession(session, rejected).catch(() => undefined)
+          : getMediaSession(session);
       }
+      if (!info && !('rejected' in ev.data)) return;
+      ev.source.postMessage({ type: 'session-request', id, ...info });
     };
 
-    getServiceWorker()?.addEventListener('message', handleSWMessages);
+    worker.addEventListener('message', handleSWMessages);
     return () => {
-      getServiceWorker()?.removeEventListener('message', handleSWMessages);
+      worker.removeEventListener('message', handleSWMessages);
     };
   }, [sessions, userId]);
 };

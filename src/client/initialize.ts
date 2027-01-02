@@ -7,17 +7,15 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import { MatrixRequest } from 'neurone/lib/matrix-request';
 import { Disposer } from 'neurone/lib/utils/disposable';
 import { ObservableValue } from 'neurone/lib/utils/observable';
-import { removeSession, Session } from './sessions';
+import { Session } from './sessions';
 import {
   ClientContext,
   createSecretsObservable,
   createDirectRoomsObservable,
   createDirectRoomToUserObservable,
   createEncryptedRoomsObservable,
-  createLogoutObservable,
   createPendingMemberRoomObservable,
   createRoomContext,
   createRoomToAliasObservable,
@@ -40,17 +38,16 @@ import {
   createNotificationsObservable,
 } from './context';
 import { createStorage } from './storage';
-import { getAuthJSONRequest } from './request';
+import { getAuthUploadRequest, getSessionJSONRequest } from './request';
 import { createSync, createSyncController } from './sync';
 import { GetTxnId, getTxnIdFunc } from './txn';
 import { createTimelines } from './room';
 import { SyncResponseManager } from './SyncResponseManager';
-import { LogoutManager } from './LogoutManager';
+import { TokenFailure } from './tokenManager';
 import { MachineManager } from './MachineManager';
 import { DecryptionManager } from './decryption';
 import { initializeCrypto } from './crypto';
 import { MegolmBackup } from './MegolmBackup';
-import { clearUserLocalStorage } from './localStorage';
 import { CallSessions } from './call';
 import { randomStr } from '../app/utils/common';
 import { ReadMarker } from './ReadMarker';
@@ -60,18 +57,18 @@ export type InitializeClientResult = {
   ct: ClientContext;
   dispose: () => void;
 };
-export const initializeClient = async (session: Session): Promise<InitializeClientResult> => {
+export const initializeClient = async (
+  session: Session,
+  onFailure: (failure: TokenFailure) => void
+): Promise<InitializeClientResult> => {
   const disposer = new Disposer();
   const publisherKey = randomStr();
 
   const { storage, deleteStorage, disconnectStorage } = await createStorage(session);
 
-  const requestAuthJSON: MatrixRequest = getAuthJSONRequest(session.baseUrl, session.accessToken);
+  const requestAuthJSON = getSessionJSONRequest(session, onFailure);
 
-  const { machine, deleteCryptoStorage, closeMachine } = await initializeCrypto(
-    session,
-    requestAuthJSON
-  );
+  const { machine, closeMachine } = await initializeCrypto(session, requestAuthJSON);
   // awaiting on this request can slow down the loading perf if server is busy.
   machine.outgoingRequests.processAll();
 
@@ -133,15 +130,6 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
   );
   const readMarker = new ReadMarker(storage, requestAuthJSON, session.userId);
 
-  const logoutObservable = createLogoutObservable(syncObservable, disposer);
-  const logoutManager = new LogoutManager(logoutObservable, requestAuthJSON, async () => {
-    disposer.run();
-    await deleteCryptoStorage();
-    await deleteStorage();
-    clearUserLocalStorage(session.userId);
-    removeSession(session);
-  });
-
   const clearCacheAndReload = async () => {
     disposer.run();
     await deleteStorage();
@@ -195,8 +183,8 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     },
     firstSync,
     requestAuthJSON,
+    requestUpload: getAuthUploadRequest(session, onFailure),
     getTxnId,
-    logout: () => logoutManager.logout(),
     clearCacheAndReload,
   };
 
@@ -220,8 +208,6 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     syncObservable,
     syncController,
     roomToTimeline,
-    logoutObservable,
-    logoutManager,
     machineManager,
     verificationRequest,
     toDeviceEvents,
