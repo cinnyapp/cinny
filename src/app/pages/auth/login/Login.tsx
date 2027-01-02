@@ -7,8 +7,8 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { useMemo } from 'react';
-import { Box, Text, color } from 'folds';
+import React, { useMemo, useState } from 'react';
+import { Box, Chip, Text, color, config } from 'folds';
 import { Link, useSearchParams } from 'react-router-dom';
 import { LoginFlow } from 'neurone/lib/api/types';
 import { useAuthFlows } from '../../../hooks/useAuthFlows';
@@ -44,6 +44,9 @@ const useLoginSearchParams = (searchParams: URLSearchParams): LoginPathSearchPar
     [searchParams]
   );
 
+const LOGIN_METHODS = ['OAuth', 'Legacy'] as const;
+type LoginMethod = (typeof LOGIN_METHODS)[number];
+
 const FALLBACK_FLOW: LoginFlow[] = [];
 
 export function Login() {
@@ -64,18 +67,49 @@ export function Login() {
     );
   }
 
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>('OAuth');
   const parsedFlows = useParsedLoginFlows(loginFlows.flows ?? FALLBACK_FLOW);
+  const hasLegacy = parsedFlows.password || parsedFlows.sso;
 
   return (
     <Box direction="Column" gap="500">
-      <Text size="H2" priority="400">
-        Login
-      </Text>
+      <Box alignItems="Center" justifyContent="SpaceBetween" gap="200">
+        <Text size="H2" priority="400">
+          Login
+        </Text>
+        {authMetadata && hasLegacy && (
+          <Box
+            role="group"
+            aria-label="Login method"
+            style={{
+              backgroundColor: color.Background.Container,
+              borderRadius: config.radii.Pill,
+            }}
+          >
+            {LOGIN_METHODS.map((method) => {
+              const selected = loginMethod === method;
+              return (
+                <Chip
+                  key={method}
+                  size="400"
+                  radii="Pill"
+                  variant={selected ? 'Primary' : 'SurfaceVariant'}
+                  fill={selected ? 'Soft' : 'None'}
+                  aria-pressed={selected}
+                  onClick={() => setLoginMethod(method)}
+                >
+                  <Text size="L400">{method}</Text>
+                </Chip>
+              );
+            })}
+          </Box>
+        )}
+      </Box>
       {parsedFlows.token && loginSearchParams.loginToken && (
         <TokenLogin token={loginSearchParams.loginToken} />
       )}
 
-      {authMetadata ? (
+      {authMetadata && loginMethod === 'OAuth' ? (
         <OAuth authMetadata={authMetadata} />
       ) : (
         <>
@@ -100,7 +134,7 @@ export function Login() {
               <span data-spacing-node />
             </>
           )}
-          {!parsedFlows.password && !parsedFlows.sso && (
+          {!hasLegacy && (
             <>
               <Text style={{ color: color.Critical.Main }}>
                 {`This client does not support login on "${server}" homeserver. Password and SSO based login method not found.`}
