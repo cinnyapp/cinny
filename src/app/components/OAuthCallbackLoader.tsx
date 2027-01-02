@@ -4,8 +4,14 @@ import { useAtom } from 'jotai';
 import { getOAuthCallbackParams } from '../../client/oauth/callback';
 import { useClientConfig } from '../hooks/useClientConfig';
 import { getLoginPath, getOriginBaseUrl, withOriginBaseUrl } from '../pages/pathUtils';
+import { useUnauthThemeManager } from '../pages/ThemeManager';
 import { oauthCallbackAtom } from '../state/oauthCallback';
 import { SplashScreen } from './splash-screen';
+
+function OAuthCallbackSplash(props: React.ComponentProps<typeof SplashScreen>) {
+  useUnauthThemeManager();
+  return <SplashScreen {...props} />;
+}
 
 type OAuthCallbackLoaderProps = {
   children: () => ReactNode;
@@ -22,14 +28,14 @@ export function OAuthCallbackLoader({ children }: OAuthCallbackLoaderProps) {
   }, [params, complete, baseUrl]);
 
   if (params || state.status === 'loading') {
-    return <SplashScreen footer={<Text>Signing in…</Text>} />;
+    return <OAuthCallbackSplash footer={<Text>Logging in…</Text>} />;
   }
 
   if (state.status === 'error') {
     return (
-      <SplashScreen>
+      <OAuthCallbackSplash>
         <Box grow="Yes" direction="Column" alignItems="Center" justifyContent="Center" gap="400">
-          <Text size="H2">Sign-in failed</Text>
+          <Text size="H2">Login failed</Text>
           <Text>{state.message}</Text>
           <Button
             onClick={() => window.location.replace(withOriginBaseUrl(baseUrl, getLoginPath()))}
@@ -37,7 +43,7 @@ export function OAuthCallbackLoader({ children }: OAuthCallbackLoaderProps) {
             Back to login
           </Button>
         </Box>
-      </SplashScreen>
+      </OAuthCallbackSplash>
     );
   }
 
