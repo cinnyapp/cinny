@@ -169,6 +169,10 @@ export async function submitMacStore(dir, settings, execute = execFileSync) {
     APP_STORE_CONNECT_PRIVATE_KEY: privateKey,
   } = settings;
   assert(mode === 'automatic' || mode === 'draft', 'Expected draft or automatic submission mode.');
+  assert(
+    settings.GITHUB_EVENT_NAME !== 'workflow_dispatch' || mode === 'draft',
+    'Manual uploads must use draft mode.'
+  );
   assert(/^[A-Z0-9]{10}$/.test(keyId), 'Invalid APP_STORE_CONNECT_KEY_ID');
   assert(issuer?.trim(), 'Missing APP_STORE_CONNECT_ISSUER_ID');
   assert(privateKey?.trim(), 'Missing APP_STORE_CONNECT_PRIVATE_KEY');

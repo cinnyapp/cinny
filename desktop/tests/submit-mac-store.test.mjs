@@ -41,6 +41,13 @@ test('rejects disabled submissions, missing credentials and ambiguous packages b
   assert.equal(api.mock.callCount(), 0);
 });
 
+test('manual runs cannot automatically send a build to App Review', async (t) => {
+  const { upload, api, run } = setup(t);
+  await assert.rejects(run({ GITHUB_EVENT_NAME: 'workflow_dispatch' }), /draft/);
+  assert.equal(upload.mock.callCount(), 0);
+  assert.equal(api.mock.callCount(), 0);
+});
+
 test('draft uploads the PKG with a temporary key and makes no review requests', async (t) => {
   const { dir, upload, api, run } = setup(t);
   let keyPath;
@@ -58,7 +65,7 @@ test('draft uploads the PKG with a temporary key and makes no review requests', 
     assert.equal(readFileSync(keyPath, 'utf8'), settings.APP_STORE_CONNECT_PRIVATE_KEY);
     assert.equal(options.env.APP_STORE_CONNECT_PRIVATE_KEY, undefined);
   });
-  await run({ CINNY_MAC_STORE_SUBMISSION: 'draft' });
+  await run({ GITHUB_EVENT_NAME: 'workflow_dispatch', CINNY_MAC_STORE_SUBMISSION: 'draft' });
   assert.equal(existsSync(keyPath), false);
   assert.equal(api.mock.callCount(), 0);
 });

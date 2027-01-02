@@ -8,6 +8,10 @@ on:
         description: Rehearse direct downloads and updates with temporary keys and skip both stores
         type: boolean
         default: true
+      mac_store_draft:
+        description: Upload only to App Store Connect as a draft (default branch, clear rehearsal)
+        type: boolean
+        default: false
   release:
     types: [published]
 
@@ -19,6 +23,14 @@ jobs:
     if: github.event_name != 'release' || !github.event.release.prerelease
     runs-on: ubuntu-latest
     steps:
+      - name: Check manual Mac upload settings
+        if: >-
+          inputs.mac_store_draft &&
+          (inputs.rehearsal || vars.CINNY_MAC_STORE_BUILD != 'true' ||
+           github.ref != format('refs/heads/{0}', github.event.repository.default_branch))
+        run: |
+          echo "::error::Use the default branch, clear rehearsal and set CINNY_MAC_STORE_BUILD=true."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -27,6 +39,7 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - name: Check release version and prepare update public key
+        if: ${{ !inputs.mac_store_draft }}
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
           UPDATE_KEY: ${{ vars.CINNY_UPDATE_PUBLIC_KEY }}
@@ -59,6 +72,7 @@ jobs:
 
   package:
     needs: build
+    if: ${{ !inputs.mac_store_draft }}
     strategy:
       fail-fast: false
       matrix:
@@ -144,7 +158,7 @@ jobs:
 
   store:
     needs: build
-    if: github.event_name != 'pull_request' && !inputs.rehearsal
+    if: github.event_name != 'pull_request' && !inputs.rehearsal && !inputs.mac_store_draft
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -347,8 +361,11 @@ jobs:
   submit-mac-store:
     needs: [mac-app-store, publish]
     if: >-
-      github.event_name == 'release' && !github.event.release.prerelease &&
-      (vars.CINNY_MAC_STORE_SUBMISSION == 'draft' || vars.CINNY_MAC_STORE_SUBMISSION == 'automatic')
+      !cancelled() && needs.mac-app-store.result == 'success' &&
+      ((github.event_name == 'workflow_dispatch' && inputs.mac_store_draft) ||
+       (github.event_name == 'release' && !github.event.release.prerelease &&
+        needs.publish.result == 'success' &&
+        (vars.CINNY_MAC_STORE_SUBMISSION == 'draft' || vars.CINNY_MAC_STORE_SUBMISSION == 'automatic')))
     runs-on: macos-latest
     timeout-minutes: 75
     concurrency: mac-app-store-submission
@@ -366,7 +383,7 @@ jobs:
           path: mac-store-package
       - name: Submit Mac App Store package
         env:
-          CINNY_MAC_STORE_SUBMISSION: ${{ vars.CINNY_MAC_STORE_SUBMISSION }}
+          CINNY_MAC_STORE_SUBMISSION: ${{ github.event_name == 'workflow_dispatch' && 'draft' || vars.CINNY_MAC_STORE_SUBMISSION }}
           MAS_BUILD_VERSION: ${{ needs.mac-app-store.outputs.build_version }}
           MAS_BUNDLE_ID: ${{ needs.mac-app-store.outputs.bundle_id }}
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
