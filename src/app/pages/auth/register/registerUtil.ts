@@ -26,7 +26,8 @@ import { getHomePath, getLoginPath, withSearchParam } from '../../pathUtils';
 import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
 import { AuthResponse } from '../../../utils/matrix-uia';
 import { getJSONRequest } from '../../../../client/request';
-import { storedSessionsAtom, sessionUserIdAtom } from '../../../state/sessions';
+import { sessionStore } from '../../../../client/sessions';
+import { sessionUserIdAtom } from '../../../state/sessions';
 
 export enum RegisterError {
   UserTaken = 'UserTaken',
@@ -148,11 +149,10 @@ export const register = async (
 
 export const useRegisterComplete = () => {
   const navigate = useNavigate();
-  const setSession = useSetAtom(storedSessionsAtom);
   const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const handleRegisterComplete = useCallback(
-    (data: CustomRegisterResponse) => {
+    async (data: CustomRegisterResponse) => {
       const { response, baseUrl } = data;
 
       const userId = response.user_id;
@@ -160,18 +160,15 @@ export const useRegisterComplete = () => {
       const deviceId = response.device_id;
 
       if (accessToken && deviceId) {
-        setSessionUserId(userId);
-        setSession({
-          type: 'PUT',
-          session: {
-            accessToken,
-            deviceId,
-            userId,
-            baseUrl,
-            expiresInMs: response.expires_in_ms,
-            refreshToken: response.refresh_token,
-          },
+        await sessionStore.add({
+          accessToken,
+          deviceId,
+          userId,
+          baseUrl,
+          expiresInMs: response.expires_in_ms,
+          refreshToken: response.refresh_token,
         });
+        setSessionUserId(userId);
 
         const afterLoginRedirectPath = getAfterLoginRedirectPath();
         deleteAfterLoginRedirectPath();
@@ -187,7 +184,7 @@ export const useRegisterComplete = () => {
         );
       }
     },
-    [navigate, setSession, setSessionUserId]
+    [navigate, setSessionUserId]
   );
 
   return handleRegisterComplete;

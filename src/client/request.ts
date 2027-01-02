@@ -14,7 +14,7 @@ import {
   MatrixRequest,
   MatrixResponseResult,
 } from 'neurone/lib/matrix-request';
-import { Session, getSessionAccessToken } from './sessions';
+import { Session, sessionStore } from './sessions';
 
 export function getJSONRequest(baseUrl: string, fetchFn: typeof fetch = fetch): MatrixRequest {
   const request = makeRequest(fetchFn, baseUrl, {
@@ -40,7 +40,7 @@ export function getAuthJSONRequest(baseUrl: string, accessToken: string): Matrix
 }
 
 function requireAccessToken(session: Session): string {
-  const accessToken = getSessionAccessToken(session);
+  const accessToken = sessionStore.getAccessToken(session);
   if (!accessToken) throw new Error('Session is no longer available.');
   return accessToken;
 }

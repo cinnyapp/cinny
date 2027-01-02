@@ -1,12 +1,13 @@
 import { atom } from 'jotai';
 import { handleOAuthCallback } from '../../client/oauth/callback';
 import { revokeToken } from '../../client/oauth/revocation';
+import { sessionStore } from '../../client/sessions';
 import {
   deleteAfterLoginRedirectPath,
   getAfterLoginRedirectPath,
 } from '../pages/afterLoginRedirectPath';
 import { getHomePath, getOriginBaseUrl, withOriginBaseUrl } from '../pages/pathUtils';
-import { saveLoginSessionAtom } from './sessions';
+import { sessionUserIdAtom } from './sessions';
 
 type CallbackState =
   | { status: 'idle' | 'loading' | 'success' }
@@ -23,8 +24,9 @@ export const oauthCallbackAtom = atom(
     try {
       const result = await handleOAuthCallback(getOriginBaseUrl(), params);
       const { revocationEndpoint, ...session } = result;
-      const { duplicate } = set(saveLoginSessionAtom, session);
-      if (duplicate) {
+      const added = await sessionStore.add(session);
+      set(sessionUserIdAtom, session.userId);
+      if (!added) {
         await revokeToken(revocationEndpoint, session.clientId, session.refreshToken);
       }
 

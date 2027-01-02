@@ -23,7 +23,8 @@ import {
 } from '../../afterLoginRedirectPath';
 import { getHomePath } from '../../pathUtils';
 import { getAuthJSONRequest, getJSONRequest } from '../../../../client/request';
-import { saveLoginSessionAtom } from '../../../state/sessions';
+import { sessionStore } from '../../../../client/sessions';
+import { sessionUserIdAtom } from '../../../state/sessions';
 
 export enum GetBaseUrlError {
   NotAllow = 'NotAllow',
@@ -119,11 +120,11 @@ export const login = async (
 
 export const useLoginComplete = () => {
   const navigate = useNavigate();
-  const saveSession = useSetAtom(saveLoginSessionAtom);
+  const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const handleLoginComplete = useCallback(
-    ({ response, baseUrl }: CustomLoginResponse) => {
-      const { duplicate } = saveSession({
+    async ({ response, baseUrl }: CustomLoginResponse) => {
+      const added = await sessionStore.add({
         accessToken: response.access_token,
         deviceId: response.device_id,
         userId: response.user_id,
@@ -131,8 +132,9 @@ export const useLoginComplete = () => {
         expiresInMs: response.expires_in_ms,
         refreshToken: response.refresh_token,
       });
+      setSessionUserId(response.user_id);
 
-      if (duplicate) {
+      if (!added) {
         const request = getAuthJSONRequest(baseUrl, response.access_token);
         request(postLogout({}));
       }
@@ -141,7 +143,7 @@ export const useLoginComplete = () => {
       deleteAfterLoginRedirectPath();
       navigate(afterLoginRedirectUrl ?? getHomePath(), { replace: true });
     },
-    [navigate, saveSession]
+    [navigate, setSessionUserId]
   );
 
   return handleLoginComplete;

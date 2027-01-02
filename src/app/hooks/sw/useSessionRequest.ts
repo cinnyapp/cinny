@@ -8,7 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import { useEffect } from 'react';
-import { Session, getSessionAccessToken } from '../../../client/sessions';
+import { Session, sessionStore } from '../../../client/sessions';
 
 const getServiceWorker = () => {
   if ('serviceWorker' in navigator) {
@@ -32,7 +32,7 @@ export const useSessionRequest = (sessions: Session[], userId?: string) => {
       if (!session) return;
 
       if (type === 'session-request') {
-        const accessToken = getSessionAccessToken(session);
+        const accessToken = sessionStore.getAccessToken(session);
         if (!accessToken) return;
 
         getServiceWorker()?.controller?.postMessage({

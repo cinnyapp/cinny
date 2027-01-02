@@ -42,7 +42,7 @@ import { getHomePath, getResetPasswordPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { getInitialDeviceDisplayName } from '../../../utils/user-agent';
 import { sessionUserIdAtom } from '../../../state/sessions';
-import { userHasSession } from '../../../../client/sessions';
+import { sessionStore } from '../../../../client/sessions';
 
 function UsernameHint({ server }: { server: string }) {
   const [anchor, setAnchor] = useState<RectCords>();
@@ -139,7 +139,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
 
   const handleUsernameLogin = (username: string, password: string) => {
     const userId = `@${username}:${server}`;
-    if (userHasSession(userId)) {
+    if (sessionStore.get(userId)) {
       openExisting(userId);
       return;
     }
@@ -158,7 +158,7 @@ export function PasswordLoginForm({ defaultUsername, defaultEmail }: PasswordLog
   };
 
   const handleMxIdLogin = async (mxId: string, password: string) => {
-    if (userHasSession(mxId)) {
+    if (sessionStore.get(mxId)) {
       openExisting(mxId);
       return;
     }

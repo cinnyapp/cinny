@@ -7,12 +7,11 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import { useAtomValue } from 'jotai';
 import { createContext, useContext } from 'react';
-import { sessionsAtom } from '../state/sessions';
-import { Session } from '../../client/sessions';
+import { Session, sessionStore } from '../../client/sessions';
+import { useObservableValue } from './useObservableValue';
 
-export const useSessions = () => useAtomValue(sessionsAtom);
+export const useSessions = () => useObservableValue(sessionStore.sessions);
 
 const SessionContext = createContext<Session | null>(null);
 export const SessionContextProvider = SessionContext.Provider;

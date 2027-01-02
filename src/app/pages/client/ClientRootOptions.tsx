@@ -28,7 +28,7 @@ import { clearNavToActivePathStore } from '../../state/navToActivePath';
 import { deleteClientCryptoStorage } from '../../../client/crypto';
 import { useSession } from '../../hooks/useSessions';
 import { clearUserLocalStorage } from '../../../client/localStorage';
-import { removeSession } from '../../../client/sessions';
+import { sessionStore } from '../../../client/sessions';
 
 export function ClientRootOptions({ ct }: { ct?: ClientContext }) {
   const session = useSession();
@@ -61,7 +61,7 @@ export function ClientRootOptions({ ct }: { ct?: ClientContext }) {
     await deleteClientCryptoStorage(session);
     await deleteClientStorage(session);
     clearUserLocalStorage(session.userId);
-    removeSession(session);
+    await sessionStore.remove(session);
     window.location.reload();
   };
 

@@ -23,7 +23,7 @@ import {
 } from '../../../components/AccountDataEditor';
 import { copyToClipboard } from '../../../utils/dom';
 import { useClient } from '../../../hooks/useClient';
-import { getSessionAccessToken } from '../../../../client/sessions';
+import { sessionStore } from '../../../../client/sessions';
 import { AccountData } from './AccountData';
 
 type DeveloperToolsProps = {
@@ -112,7 +112,7 @@ export function DeveloperTools({ requestClose }: DeveloperToolsProps) {
                       after={
                         <Button
                           onClick={() => {
-                            const accessToken = getSessionAccessToken(ct.session);
+                            const accessToken = sessionStore.getAccessToken(ct.session);
                             if (accessToken) copyToClipboard(accessToken);
                           }}
                           variant="Secondary"

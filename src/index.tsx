@@ -21,6 +21,7 @@ import './index.css';
 
 import { trimTrailingSlash } from './app/utils/common';
 import App from './app/pages/App';
+import { sessionStore } from './client/sessions';
 
 // import i18n (needs to be bundled ;))
 import './app/i18n';
@@ -42,11 +43,19 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register(swUrl);
 }
 
-const mountApp = () => {
+const mountApp = async () => {
   const rootContainer = document.getElementById('root');
 
   if (rootContainer === null) {
     console.error('Root container element not found!');
+    return;
+  }
+
+  try {
+    await sessionStore.migrate();
+  } catch {
+    rootContainer.textContent =
+      'Cinny could not migrate your session. Check your browser storage and reload the page.';
     return;
   }
 

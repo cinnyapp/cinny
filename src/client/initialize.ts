@@ -10,7 +10,7 @@ Please see LICENSE file in root of repository for full details.
 import { MatrixRequest } from 'neurone/lib/matrix-request';
 import { Disposer } from 'neurone/lib/utils/disposable';
 import { ObservableValue } from 'neurone/lib/utils/observable';
-import { removeSession, Session } from './sessions';
+import { sessionStore, Session } from './sessions';
 import {
   ClientContext,
   createSecretsObservable,
@@ -139,7 +139,7 @@ export const initializeClient = async (session: Session): Promise<InitializeClie
     await deleteCryptoStorage();
     await deleteStorage();
     clearUserLocalStorage(session.userId);
-    removeSession(session);
+    await sessionStore.remove(session);
   });
 
   const clearCacheAndReload = async () => {

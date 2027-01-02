@@ -1,12 +1,6 @@
 import { MatrixRequest } from 'neurone/lib/matrix-request';
 import { RefreshFailure, refreshLegacy, refreshOAuth } from './refresh';
-import {
-  CLIENT_SESSIONS_STORE_KEY,
-  getMatchingSession,
-  Session,
-  StoredSession,
-  updateSessionTokens,
-} from './sessions';
+import { Session, sessionStore, StoredSession } from './sessions';
 
 type AccessTokenResult =
   | { type: 'success'; accessToken: string }
@@ -16,7 +10,7 @@ type AccessTokenResult =
 const pendingRefreshes = new Map<string, Promise<AccessTokenResult>>();
 
 function requireSession(session: Session): StoredSession {
-  const stored = getMatchingSession(session);
+  const stored = sessionStore.get(session);
   if (!stored) throw new Error('Session is no longer available.');
   return stored;
 }
@@ -42,20 +36,18 @@ function refreshSession(
         result = await refreshLegacy(request, refreshToken);
       }
 
-      return navigator.locks.request(
-        CLIENT_SESSIONS_STORE_KEY,
-        async (): Promise<AccessTokenResult> => {
-          const current = requireSession(session);
-          if (current.accessToken !== rejectedToken)
-            return { type: 'success', accessToken: current.accessToken };
-          if (current.refreshToken !== refreshToken)
-            throw new Error('Session credentials changed.');
-          if (!('credentials' in result)) return { type: 'failed', ...result };
+      if ('credentials' in result && (await sessionStore.updateTokens(stored, result.credentials))) {
+        return { type: 'success', accessToken: result.credentials.accessToken };
+      }
 
-          updateSessionTokens(session.userId, result.credentials);
-          return { type: 'success', accessToken: result.credentials.accessToken };
-        }
-      );
+      const current = requireSession(session);
+      if (current.accessToken !== rejectedToken) {
+        return { type: 'success', accessToken: current.accessToken };
+      }
+      if ('credentials' in result || current.refreshToken !== refreshToken) {
+        throw new Error('Session credentials changed.');
+      }
+      return { type: 'failed', ...result };
     }
   );
 }
