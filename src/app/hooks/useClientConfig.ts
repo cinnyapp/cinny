@@ -30,6 +30,7 @@ export type ClientConfig = {
 
   features?: {
     emailNotifications?: boolean;
+    attachmentMimeTypes?: string[];
   };
 };
 
