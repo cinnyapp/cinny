@@ -32,6 +32,7 @@ import {
 } from './types';
 import { CallControl } from './CallControl';
 import { CallControlState } from './CallControlState';
+import { toWidgetEvent } from './utils';
 import { ClientContext } from '../../../client/context';
 import { RoomType } from '../../../types/matrix/room';
 
@@ -269,22 +270,13 @@ export class CallEmbed implements Disposable {
   }
 
   private feedEvent(event: ClientEventWithoutRoomId): void {
+    const widgetEvent = toWidgetEvent(this.roomId, event);
     if ('state_key' in event) {
-      this.call.feedStateUpdate({
-        ...event,
-        room_id: this.roomId,
-        content: event.content as Record<string, unknown>,
-        unsigned: event.unsigned as Record<string, unknown>,
-      });
+      this.call.feedStateUpdate(widgetEvent);
       return;
     }
 
-    this.call.feedEvent({
-      ...event,
-      room_id: this.roomId,
-      content: event.content as Record<string, unknown>,
-      unsigned: event.unsigned as Record<string, unknown>,
-    });
+    this.call.feedEvent(widgetEvent);
   }
 
   private onCallJoined(): void {

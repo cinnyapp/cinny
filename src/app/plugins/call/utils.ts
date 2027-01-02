@@ -9,11 +9,24 @@ Please see LICENSE file in root of repository for full details.
 
 import {
   type Capability,
+  type IRoomEvent,
   EventDirection,
   MatrixCapabilities,
   WidgetEventCapability,
 } from 'matrix-widget-api';
+import { ClientEventWithoutRoomId } from 'neurone/lib/api/types';
 import { CallEventType, MessageEvent, StateEventType } from '../../../types/matrix/room';
+
+export function toWidgetEvent(roomId: string, event: ClientEventWithoutRoomId): IRoomEvent {
+  const duration = event.sticky?.duration_ms;
+  return {
+    ...event,
+    room_id: roomId,
+    sticky: duration === undefined ? undefined : { duration_ms: duration },
+    content: event.content as Record<string, unknown>,
+    unsigned: event.unsigned as Record<string, unknown>,
+  };
+}
 
 export function getCallCapabilities(
   roomId: string,
