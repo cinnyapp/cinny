@@ -10,17 +10,22 @@ Please see LICENSE file in root of repository for full details.
 import { Box, Button, Spinner, Text } from 'folds';
 import { GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import React, { useCallback } from 'react';
+import { InfoCard } from '../../components/info-card';
 import { authorize } from '../../../client/oauth/authorization';
 import { useAutoDiscoveryInfo } from '../../hooks/useAutoDiscoveryInfo';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { getOriginBaseUrl } from '../pathUtils';
 import { FieldError } from './FiledError';
 
+export const supportsOAuth =
+  window.location.protocol === 'https:' && window.location.hostname !== 'localhost';
+
 type OAuthProps = {
   authMetadata: GetAuthMetadataOK;
   createAccount?: boolean;
+  hasLegacyLogin?: boolean;
 };
-export function OAuth({ authMetadata, createAccount }: OAuthProps) {
+export function OAuth({ authMetadata, createAccount, hasLegacyLogin }: OAuthProps) {
   const baseUrl = useAutoDiscoveryInfo()['m.homeserver'].base_url;
   const [state, start] = useAsyncCallback(
     useCallback(async () => {
@@ -29,6 +34,19 @@ export function OAuth({ authMetadata, createAccount }: OAuthProps) {
     }, [authMetadata, baseUrl, createAccount])
   );
   const loading = state.status === AsyncStatus.Loading;
+
+  if (!supportsOAuth) {
+    return (
+      <InfoCard
+        title="OAuth requires Cinny to run on an HTTPS domain other than localhost."
+        description={
+          hasLegacyLogin
+            ? 'Select Legacy to use another login method.'
+            : 'Ask your Cinny administrator to set one up.'
+        }
+      />
+    );
+  }
 
   return (
     <Box direction="Column" gap="300">

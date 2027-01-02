@@ -22,7 +22,7 @@ import { getLoginPath, getRegisterPath, withSearchParam } from '../../pathUtils'
 import { usePathWithOrigin } from '../../../hooks/usePathWithOrigin';
 import { LoginPathSearchParams } from '../../paths';
 import { useClientConfig } from '../../../hooks/useClientConfig';
-import { OAuth } from '../OAuth';
+import { OAuth, supportsOAuth } from '../OAuth';
 
 const getLoginTokenSearchParam = () => {
   // when using hasRouter query params in existing route
@@ -67,9 +67,12 @@ export function Login() {
     );
   }
 
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>('OAuth');
   const parsedFlows = useParsedLoginFlows(loginFlows.flows ?? FALLBACK_FLOW);
   const hasLegacy = parsedFlows.password || parsedFlows.sso;
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>(
+    hasLegacy && !supportsOAuth ? 'Legacy' : 'OAuth'
+  );
+  const showOAuth = authMetadata && loginMethod === 'OAuth';
 
   return (
     <Box direction="Column" gap="500">
@@ -109,9 +112,8 @@ export function Login() {
         <TokenLogin token={loginSearchParams.loginToken} />
       )}
 
-      {authMetadata && loginMethod === 'OAuth' ? (
-        <OAuth authMetadata={authMetadata} />
-      ) : (
+      {showOAuth && <OAuth authMetadata={authMetadata} hasLegacyLogin={!!hasLegacy} />}
+      {!showOAuth && (
         <>
           {parsedFlows.password && (
             <>
