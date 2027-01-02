@@ -21,9 +21,7 @@ import { useUIAMatrixError } from '../../../hooks/useUIAFlows';
 import { DeviceVerificationStatus } from '../../../components/DeviceVerificationStatus';
 import { VerifyOtherDeviceTile } from './Verification';
 import { VerificationStatus } from '../../../hooks/useDeviceVerificationStatus';
-import { useAuthMetadata } from '../../../hooks/useAuthMetadata';
-import { withSearchParam } from '../../../pages/pathUtils';
-import { useAccountManagementActions } from '../../../hooks/useAccountManagement';
+import { useAccountManagement } from '../../../hooks/useAccountManagement';
 import { SettingTile } from '../../../components/setting-tile';
 import { useClient } from '../../../hooks/useClient';
 
@@ -34,38 +32,10 @@ type OtherDevicesProps = {
 };
 export function OtherDevices({ devices, refreshDeviceList, showVerification }: OtherDevicesProps) {
   const ct = useClient();
-  const authMetadata = useAuthMetadata();
-  const accountManagementActions = useAccountManagementActions();
+  const { managed, url, getActionUrl } = useAccountManagement();
+  const dashboardUrl = getActionUrl('org.matrix.devices_list') ?? url;
 
   const [deleted, setDeleted] = useState<Set<string>>(new Set());
-
-  const handleDashboardOIDC = useCallback(() => {
-    const authUrl = authMetadata?.account_management_uri ?? authMetadata?.issuer;
-    if (!authUrl) return;
-
-    window.open(
-      withSearchParam(authUrl, {
-        action: accountManagementActions.sessionsList,
-      }),
-      '_blank'
-    );
-  }, [authMetadata, accountManagementActions]);
-
-  const handleDeleteOIDC = useCallback(
-    (deviceId: string) => {
-      const authUrl = authMetadata?.account_management_uri ?? authMetadata?.issuer;
-      if (!authUrl) return;
-
-      window.open(
-        withSearchParam(authUrl, {
-          action: accountManagementActions.sessionEnd,
-          device_id: deviceId,
-        }),
-        '_blank'
-      );
-    },
-    [authMetadata, accountManagementActions]
-  );
 
   const handleToggleDelete = useCallback((deviceId: string) => {
     setDeleted((deviceIds) => {
@@ -120,11 +90,27 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
     setDeleteState({ status: AsyncStatus.Idle });
   }, []);
 
-  return devices.length > 0 ? (
+  const renderDeleteButton = (deviceId: string) => {
+    const deleteUrl = getActionUrl('org.matrix.device_delete', deviceId);
+    if (managed && !deleteUrl) return null;
+
+    return (
+      <DeviceDeleteBtn
+        deviceId={deviceId}
+        deleted={deleted.has(deviceId)}
+        onDeleteToggle={
+          deleteUrl ? () => window.open(deleteUrl, '_blank', 'noopener') : handleToggleDelete
+        }
+        disabled={deleting}
+      />
+    );
+  };
+
+  return devices.length > 0 || dashboardUrl ? (
     <>
       <Box direction="Column" gap="100">
-        <Text size="L400">Others</Text>
-        {authMetadata && (
+        {devices.length > 0 && <Text size="L400">Others</Text>}
+        {dashboardUrl && (
           <SequenceCard
             className={SequenceCardStyle}
             variant="SurfaceVariant"
@@ -133,7 +119,7 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
           >
             <SettingTile
               title="Device Dashboard"
-              description="Manage your devices on OIDC dashboard."
+              description="Manage your devices on your account dashboard."
               after={
                 <Button
                   size="300"
@@ -141,7 +127,7 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
                   fill="Soft"
                   radii="300"
                   outlined
-                  onClick={handleDashboardOIDC}
+                  onClick={() => window.open(dashboardUrl, '_blank', 'noopener')}
                 >
                   <Text size="B300">Open</Text>
                 </Button>
@@ -167,22 +153,7 @@ export function OtherDevices({ devices, refreshDeviceList, showVerification }: O
                 deleted={deleted.has(device.device_id)}
                 refreshDeviceList={refreshDeviceList}
                 disabled={deleting}
-                options={
-                  authMetadata ? (
-                    <DeviceDeleteBtn
-                      deviceId={device.device_id}
-                      deleted={false}
-                      onDeleteToggle={handleDeleteOIDC}
-                    />
-                  ) : (
-                    <DeviceDeleteBtn
-                      deviceId={device.device_id}
-                      deleted={deleted.has(device.device_id)}
-                      onDeleteToggle={handleToggleDelete}
-                      disabled={deleting}
-                    />
-                  )
-                }
+                options={renderDeleteButton(device.device_id)}
               />
               {showVerification && crypto && (
                 <DeviceVerificationStatus userId={ct.session.userId} deviceId={device.device_id}>

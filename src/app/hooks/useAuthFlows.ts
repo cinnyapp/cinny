@@ -10,6 +10,7 @@ Please see LICENSE file in root of repository for full details.
 import { createContext, useContext } from 'react';
 import { MatrixError, MatrixErrorData } from 'neurone/lib/matrix-request';
 import { GetLoginOK } from 'neurone/lib/api/matrix/client/v3/login';
+import { GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import { AuthResponse } from '../utils/matrix-uia';
 
 export enum RegisterFlowStatus {
@@ -56,6 +57,7 @@ export const parseRegisterErrResp = (
 export type AuthFlows = {
   loginFlows: GetLoginOK;
   registerFlows: RegisterFlowsResponse;
+  authMetadata?: GetAuthMetadataOK;
 };
 
 const AuthFlowsContext = createContext<AuthFlows | null>(null);

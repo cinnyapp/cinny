@@ -7,10 +7,9 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Avatar, Badge, Box, Button, config, Icon, Icons, Text } from 'folds';
 import { Link, Navigate, Outlet, useNavigate } from 'react-router-dom';
-import { useAtom, useAtomValue } from 'jotai';
 import { AuthLayout, AuthLogo } from '../components/auth-layout';
 import { SequenceCard } from '../components/sequence-card';
 import { SettingTile } from '../components/setting-tile';
@@ -20,12 +19,15 @@ import {
   getLoginPath,
   getOriginBaseUrl,
   getRegisterPath,
+  getRootPath,
 } from './pathUtils';
+import { startReauthentication } from './auth/reauth/reauthUtil';
+import { REAUTH_PATH } from './paths';
 import { getMxIdLocalPart, getMxIdServer } from '../utils/matrix';
 import { UserAvatar } from '../components/user-avatar';
-import { SessionContextProvider, useSessions } from '../hooks/useSessions';
+import { SessionContextProvider, useActiveSession, useSessions } from '../hooks/useSessions';
 import { useUnauthThemeManager } from './ThemeManager';
-import { sessionUserIdAtom } from '../state/sessions';
+import { sessionManager } from '../../client/sessionManager';
 import { useClientConfig } from '../hooks/useClientConfig';
 import {
   deleteAfterLoginRedirectPath,
@@ -34,24 +36,20 @@ import {
 } from './afterLoginRedirectPath';
 import { getLastActiveUserId, Session, setLastActiveUserId } from '../../client/sessions';
 import { OrDivider } from '../components/OrDivider';
-import { getAuthJSONRequest } from '../../client/request';
+import { getSessionJSONRequest } from '../../client/request';
 import { useUserProfileRequest } from '../hooks/useUserProfile';
 import { mxcToHttp } from '../../client/mxcToHttp';
 import { useSessionRequest } from '../hooks/sw/useSessionRequest';
 import { useDocumentVisibilityChange } from '../hooks/useDocumentVisibilityChange';
 import { useDocumentFocusChange } from '../hooks/useDocumentFocusChange';
-import { useSingleSessionTab } from '../hooks/useSingleSessionTab';
+import { SplashScreen } from '../components/splash-screen';
 
 function AccountCard({ session }: { session: Session }) {
   const { userId } = session;
   const navigate = useNavigate();
-  const [sessionUserId, setSessionUserId] = useAtom(sessionUserIdAtom);
   const lastUserId = getLastActiveUserId();
 
-  const request = useMemo(
-    () => getAuthJSONRequest(session.baseUrl, session.accessToken),
-    [session]
-  );
+  const request = useMemo(() => getSessionJSONRequest(session), [session]);
 
   const profile = useUserProfileRequest(userId, request);
 
@@ -68,9 +66,11 @@ function AccountCard({ session }: { session: Session }) {
     : undefined;
 
   const handleClick = () => {
-    if (sessionUserId !== userId) {
-      setSessionUserId(userId);
+    if (session.expired) {
+      navigate(startReauthentication(REAUTH_PATH, session));
+      return;
     }
+    sessionManager.select(userId);
     const path = getAfterLoginRedirectPath();
     if (path) deleteAfterLoginRedirectPath();
     navigate(path ?? getHomePath());
@@ -103,10 +103,10 @@ function AccountCard({ session }: { session: Session }) {
             <Text truncate>
               <b>{displayName}</b>
             </Text>
-            {lastUserId === userId && (
+            {(session.expired || lastUserId === userId) && (
               <Badge variant="Primary" fill="Soft" outlined radii="300">
                 <Text as="span" size="L400">
-                  Last used
+                  {session.expired ? 'Expired' : 'Last used'}
                 </Text>
               </Badge>
             )}
@@ -184,25 +184,24 @@ export function AccountSelector() {
 }
 
 export function ClientAccountSelector() {
-  const clientConfig = useClientConfig();
-
-  const prevUserIdRef = useRef<string>();
-
-  const userId = useAtomValue(sessionUserIdAtom);
-  const prevUserId = prevUserIdRef.current;
-  prevUserIdRef.current = userId;
-
+  const { hashRouter } = useClientConfig();
   const sessions = useSessions();
-  const session = useMemo(() => sessions.find((s) => userId === s.userId), [userId, sessions]);
-
+  const state = useActiveSession();
+  const [started, setStarted] = useState(false);
+  const userId = state.status === 'active' ? state.session.userId : undefined;
   useSessionRequest(sessions, userId);
-  useSingleSessionTab(session?.userId);
+
+  useEffect(() => {
+    sessionManager.restore();
+    setStarted(true);
+    return () => {
+      sessionManager.deactivate();
+    };
+  }, []);
 
   const handleVisibility = useCallback(
     (visible: boolean) => {
-      if (visible && userId) {
-        setLastActiveUserId(userId);
-      }
+      if (visible && userId) setLastActiveUserId(userId);
     },
     [userId]
   );
@@ -210,31 +209,67 @@ export function ClientAccountSelector() {
   useDocumentVisibilityChange(handleVisibility);
   useDocumentFocusChange(handleVisibility);
 
-  useEffect(() => {
-    if (userId) {
-      setLastActiveUserId(userId);
-    }
-  }, [userId]);
+  if (!started || state.status === 'opening') return <SplashScreen />;
 
-  if (!session) {
-    return <AccountSelector />;
+  if (state.status === 'locked') {
+    return (
+      <AuthLayout>
+        <Box direction="Column" gap="400">
+          <Text>Account locked</Text>
+          <Link to={getRootPath()}>Choose another account</Link>
+        </Box>
+      </AuthLayout>
+    );
   }
 
-  if (sessions.length === 0) {
-    const afterLoginPath = getAppPathFromHref(
-      getOriginBaseUrl(clientConfig.hashRouter),
-      window.location.href
+  if (state.status === 'cleanup-failed') {
+    return (
+      <AuthLayout>
+        <Box direction="Column" gap="400">
+          <Text>Could not close the previous account. Reload Cinny to continue.</Text>
+          <Button onClick={() => window.location.reload()}>
+            <Text as="span" size="B500">
+              Reload
+            </Text>
+          </Button>
+        </Box>
+      </AuthLayout>
     );
-    if (afterLoginPath) setAfterLoginRedirectPath(afterLoginPath);
+  }
 
-    return <Navigate to={getLoginPath()} replace />;
+  if (state.status === 'blocked') {
+    const retry = () => {
+      sessionManager.activate(state.userId);
+    };
+
+    return (
+      <AuthLayout>
+        <Box direction="Column" gap="400">
+          <Text>Could not open this account. Close the other tab and try again.</Text>
+          <Button onClick={retry}>
+            <Text as="span" size="B500">
+              Retry
+            </Text>
+          </Button>
+          <Link to={getRootPath()}>Choose another account</Link>
+        </Box>
+      </AuthLayout>
+    );
+  }
+
+  if (state.status === 'inactive') {
+    if (sessions.length === 0) {
+      const path = getAppPathFromHref(getOriginBaseUrl(hashRouter), window.location.href);
+      if (path) setAfterLoginRedirectPath(path);
+      return <Navigate to={getLoginPath()} replace />;
+    }
+
+    return <Navigate to={getRootPath()} replace />;
   }
 
   return (
-    <SessionContextProvider key={session.userId} value={session}>
+    <SessionContextProvider key={state.session.userId} value={state.session}>
       <Outlet />
-      {/* reset url from previous account */}
-      {prevUserId && prevUserId !== userId && <Navigate to={getHomePath()} />}
     </SessionContextProvider>
   );
 }

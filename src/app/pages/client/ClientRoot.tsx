@@ -17,7 +17,8 @@ import { SpecVersions } from './SpecVersions';
 import { AsyncStatus, useAsyncCallback } from '../../hooks/useAsyncCallback';
 import { SyncStatus } from './SyncStatus';
 import { AuthMetadataProvider } from '../../hooks/useAuthMetadata';
-import { initializeClient, InitializeClientResult } from '../../../client/initialize';
+import { InitializeClientResult } from '../../../client/initialize';
+import { sessionManager } from '../../../client/sessionManager';
 import { ClientContextProvider } from '../../hooks/useClient';
 import { InitialSyncSplashScreen } from './InitialSyncSplashScreen';
 import { AutoDiscovery } from './AutoDiscovery';
@@ -32,7 +33,7 @@ export function ClientRoot({ children }: ClientRootProps) {
   const session = useSession();
 
   const [initState, initialize] = useAsyncCallback<InitializeClientResult, Error, []>(
-    useCallback(() => initializeClient(session), [session])
+    useCallback(() => sessionManager.initialize(), [])
   );
 
   useEffect(() => {
@@ -42,12 +43,7 @@ export function ClientRoot({ children }: ClientRootProps) {
   }, [initState, initialize]);
 
   useEffect(() => {
-    const { ct, dispose } = initState.status === AsyncStatus.Success ? initState.data : {};
-    ct?.sync.controller.start();
-
-    return () => {
-      dispose?.();
-    };
+    if (initState.status === AsyncStatus.Success) initState.data.ct.sync.controller.start();
   }, [initState]);
 
   return (

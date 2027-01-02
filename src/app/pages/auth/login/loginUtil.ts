@@ -12,7 +12,6 @@ import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { postLogin, PostLoginBody, PostLoginOK } from 'neurone/lib/api/matrix/client/v3/login';
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
-import { useSetAtom } from 'jotai';
 import { postLogout } from 'neurone/lib/api/matrix/client/v3/logout';
 import { ClientConfig, clientAllowedServer } from '../../../hooks/useClientConfig';
 import { autoDiscovery, specVersions } from '../../../cs-api';
@@ -23,8 +22,8 @@ import {
 } from '../../afterLoginRedirectPath';
 import { getHomePath } from '../../pathUtils';
 import { getAuthJSONRequest, getJSONRequest } from '../../../../client/request';
-import { sessionsAtom, sessionUserIdAtom } from '../../../state/sessions';
-import { userHasSession } from '../../../../client/sessions';
+import { sessionStore } from '../../../../client/sessions';
+import { sessionManager } from '../../../../client/sessionManager';
 
 export enum GetBaseUrlError {
   NotAllow = 'NotAllow',
@@ -88,7 +87,7 @@ export const login = async (
   }
 
   const requestJSON = getJSONRequest(url);
-  const postLoginEndpoint = postLogin({ body });
+  const postLoginEndpoint = postLogin({ body: { ...body, refresh_token: true } });
   const response = await requestJSON(postLoginEndpoint);
   const [loginError, loginResult] = await parseMatrixResp<PostLoginOK>(response);
 
@@ -120,40 +119,29 @@ export const login = async (
 
 export const useLoginComplete = () => {
   const navigate = useNavigate();
-  const setSession = useSetAtom(sessionsAtom);
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const handleLoginComplete = useCallback(
-    (data: CustomLoginResponse) => {
-      const { response: loginRes, baseUrl: loginBaseUrl } = data;
+    async ({ response, baseUrl }: CustomLoginResponse) => {
+      const added = await sessionStore.add({
+        accessToken: response.access_token,
+        deviceId: response.device_id,
+        userId: response.user_id,
+        baseUrl,
+        expiresInMs: response.expires_in_ms,
+        refreshToken: response.refresh_token,
+      });
+      sessionManager.select(response.user_id);
 
-      setSessionUserId(loginRes.user_id);
-
-      if (userHasSession(loginRes.user_id)) {
-        // user login with session that already exists.
-        // this could happen if user login via SSO or OAuth.
-        // open existing session and logout this request.
-        const request = getAuthJSONRequest(loginBaseUrl, loginRes.access_token);
+      if (!added) {
+        const request = getAuthJSONRequest(baseUrl, response.access_token);
         request(postLogout({}));
-      } else {
-        setSession({
-          type: 'PUT',
-          session: {
-            accessToken: loginRes.access_token,
-            deviceId: loginRes.device_id,
-            userId: loginRes.user_id,
-            baseUrl: loginBaseUrl,
-            expiresInMs: loginRes.expires_in_ms,
-            refreshToken: loginRes.refresh_token,
-          },
-        });
       }
 
       const afterLoginRedirectUrl = getAfterLoginRedirectPath();
       deleteAfterLoginRedirectPath();
       navigate(afterLoginRedirectUrl ?? getHomePath(), { replace: true });
     },
-    [navigate, setSession, setSessionUserId]
+    [navigate]
   );
 
   return handleLoginComplete;

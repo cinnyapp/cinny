@@ -78,7 +78,7 @@
     "linkifyjs": "4.3.2",
     "matrix-widget-api": "1.20.0",
     "millify": "6.1.0",
-    "neurone": "0.0.12",
+    "neurone": "0.1.0",
     "pdfjs-dist": "4.2.67",
     "prismjs": "1.30.0",
     "react": "18.2.0",
@@ -91,12 +91,12 @@
     "react-i18next": "15.0.0",
     "react-range": "1.8.14",
     "react-router-dom": "6.30.6",
-    "sanitize-html": "2.18.1",
+    "sanitize-html": "2.18.2",
     "slate": "0.123.0",
     "slate-dom": "0.123.0",
     "slate-history": "0.113.1",
     "slate-react": "0.123.0",
-    "ua-parser-js": "1.0.35"
+    "ua-parser-js": "1.0.42"
   },
   "devDependencies": {
     "@element-hq/element-call-embedded": "0.29.0",

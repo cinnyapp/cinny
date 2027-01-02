@@ -8,7 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 import to from 'await-to-js';
-import { postUpload, PostUploadOK } from 'neurone/lib/api/matrix/media/v3/upload';
+import { postUpload } from 'neurone/lib/api/matrix/media/v3/upload';
 import {
   IAudioContent,
   IFileContent,
@@ -30,9 +30,8 @@ import {
 import { encryptFile, getImageInfo, getThumbnailContent, getVideoInfo } from '../../utils/matrix';
 import { UploadItem } from '../../state/room/roomInputDrafts';
 import { encodeBlurHash } from '../../utils/blurHash';
-import { scaleYDimension } from '../../utils/common';
+import { randomStr, scaleYDimension } from '../../utils/common';
 import { ClientContext } from '../../../client/context';
-import { getAuthUploadRequest } from '../../../client/request';
 
 const generateThumbnailContent = async (
   ct: ClientContext,
@@ -46,8 +45,7 @@ const generateThumbnailContent = async (
   const thumbnailFile = encThumbData?.file ?? thumbnail;
   if (!thumbnailFile) throw new Error('Can not create thumbnail!');
 
-  const request = getAuthUploadRequest<PostUploadOK>(ct.session.baseUrl, ct.session.accessToken);
-  const [, data] = await request(postUpload({ body: thumbnailFile }));
+  const [, data] = await ct.requestUpload(postUpload({ body: thumbnailFile }));
   const thumbMxc = data?.content_uri;
   if (!thumbMxc) throw new Error('Failed when uploading thumbnail!');
   const thumbnailContent = getThumbnailContent({
@@ -69,10 +67,11 @@ export const getImageMsgContent = async (
   const [imgError, imgEl] = await to(loadImageElement(getImageFileUrl(originalFile)));
   if (imgError) console.warn(imgError);
 
+  const filename = 'name' in file ? file.name : randomStr(6);
   const content: IImageContent = {
     msgtype: MsgType.Image,
-    filename: file.name,
-    body: file.name,
+    filename,
+    body: filename,
     [MATRIX_SPOILER_PROPERTY_NAME]: metadata.markedAsSpoiler,
   };
   if (imgEl) {
@@ -104,10 +103,11 @@ export const getVideoMsgContent = async (
   const [videoError, videoEl] = await to(loadVideoElement(getVideoFileUrl(originalFile)));
   if (videoError) console.warn(videoError);
 
+  const filename = 'name' in file ? file.name : randomStr(6);
   const content: IVideoContent = {
     msgtype: MsgType.Video,
-    filename: file.name,
-    body: file.name,
+    filename,
+    body: filename,
     [MATRIX_SPOILER_PROPERTY_NAME]: metadata.markedAsSpoiler,
   };
   if (videoEl) {
@@ -145,10 +145,12 @@ export const getVideoMsgContent = async (
 
 export const getAudioMsgContent = (item: UploadItem, mxc: string): IAudioContent => {
   const { file, encInfo } = item;
+
+  const filename = 'name' in file ? file.name : randomStr(6);
   const content: IAudioContent = {
     msgtype: MsgType.Audio,
-    filename: file.name,
-    body: file.name,
+    filename,
+    body: filename,
     info: {
       mimetype: file.type,
       size: file.size,
@@ -167,10 +169,12 @@ export const getAudioMsgContent = (item: UploadItem, mxc: string): IAudioContent
 
 export const getFileMsgContent = (item: UploadItem, mxc: string): IFileContent => {
   const { file, encInfo } = item;
+
+  const filename = 'name' in file ? file.name : randomStr(6);
   const content: IFileContent = {
     msgtype: MsgType.File,
-    body: file.name,
-    filename: file.name,
+    filename,
+    body: filename,
     info: {
       mimetype: file.type,
       size: file.size,

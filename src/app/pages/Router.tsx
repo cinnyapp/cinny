@@ -18,12 +18,14 @@ import {
 } from 'react-router-dom';
 
 import { ClientConfig } from '../hooks/useClientConfig';
+import { Reauth } from './auth/reauth/Reauth';
 import { AuthRoot, Login, Register, ResetPassword } from './auth';
 import {
   DIRECT_PATH,
   EXPLORE_PATH,
   HOME_PATH,
   LOGIN_PATH,
+  REAUTH_PATH,
   INBOX_PATH,
   REGISTER_PATH,
   RESET_PASSWORD_PATH,
@@ -77,6 +79,7 @@ export const createRouter = (clientConfig: ClientConfig, screenSize: ScreenSize)
   const routes = createRoutesFromElements(
     <Route>
       <Route index element={<AccountSelector />} />
+      <Route path={REAUTH_PATH} element={<Reauth />} />
       <Route element={<AuthRoot />}>
         <Route path={LOGIN_PATH} element={<Login />} />
         <Route path={REGISTER_PATH} element={<Register />} />

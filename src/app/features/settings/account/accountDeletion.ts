@@ -1,13 +1,13 @@
 import { getAuthMetadata, GetAuthMetadataOK } from 'neurone/lib/api/matrix/client/v1/authMetadata';
 import { postDeactivate, PostDeactivateOK } from 'neurone/lib/api/matrix/client/v3/account';
 import { MatrixErrorData, MatrixRequest, parseMatrixResp } from 'neurone/lib/matrix-request';
-import type { ClientContext } from '../../../../client/context';
+import type { Session } from '../../../../client/sessions';
 import { ErrorCode } from '../../../cs-errorcode';
 import { AuthResponse, AuthType } from '../../../utils/matrix-uia';
 
 export async function getDeletionTarget(
   request: MatrixRequest,
-  action: string,
+  authType?: Session['authType'],
   metadata?: GetAuthMetadataOK
 ): Promise<URL | undefined> {
   let config = metadata;
@@ -15,7 +15,11 @@ export async function getDeletionTarget(
     const response = await request(getAuthMetadata({}));
     const [error, data] = await parseMatrixResp<GetAuthMetadataOK>(response);
     if (error) {
-      if (error.status === 404 && error.data.errcode === ErrorCode.M_UNRECOGNIZED) {
+      if (
+        authType !== 'oauth' &&
+        error.status === 404 &&
+        error.data.errcode === ErrorCode.M_UNRECOGNIZED
+      ) {
         return undefined;
       }
       throw new Error('Could not check how your homeserver manages accounts. Try again later.');
@@ -28,6 +32,7 @@ export async function getDeletionTarget(
   if (!url || url.protocol !== 'https:' || url.username || url.password) {
     throw new Error('Your homeserver did not provide a secure account management link.');
   }
+  const action = 'org.matrix.account_deactivate';
   const actions = config.account_management_actions_supported;
   if (Array.isArray(actions) && actions.includes(action)) {
     url.searchParams.set('action', action);
@@ -36,7 +41,7 @@ export async function getDeletionTarget(
 }
 
 export async function deleteAccount(
-  ct: Pick<ClientContext, 'requestAuthJSON' | 'clearSession'>,
+  ct: { requestAuthJSON: MatrixRequest; clearSession: () => Promise<void> },
   auth?: object
 ): Promise<AuthResponse | undefined> {
   const response = await ct.requestAuthJSON(postDeactivate({ body: { erase: true, auth } }));

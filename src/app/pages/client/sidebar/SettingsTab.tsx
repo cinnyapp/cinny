@@ -23,9 +23,8 @@ import {
   Text,
   toRem,
 } from 'folds';
-import { useNavigate } from 'react-router-dom';
+import { useHref, useNavigate } from 'react-router-dom';
 import FocusTrap from 'focus-trap-react';
-import { useSetAtom } from 'jotai';
 import { SidebarItem, SidebarItemTooltip, SidebarAvatar } from '../../../components/sidebar';
 import { UserAvatar } from '../../../components/user-avatar';
 import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
@@ -36,12 +35,14 @@ import { useUserProfile, useUserProfileRequest } from '../../../hooks/useUserPro
 import { Modal500 } from '../../../components/Modal500';
 import { useClient } from '../../../hooks/useClient';
 import { mxcToHttp } from '../../../../client/mxcToHttp';
-import { getRootPath } from '../../pathUtils';
+import { startReauthentication } from '../../auth/reauth/reauthUtil';
+import { REAUTH_PATH } from '../../paths';
+import { getHomePath, getRootPath } from '../../pathUtils';
 import { stopPropagation } from '../../../utils/keyboard';
 import { useSession, useSessions } from '../../../hooks/useSessions';
-import { sessionUserIdAtom } from '../../../state/sessions';
+import { sessionManager } from '../../../../client/sessionManager';
 import { Session } from '../../../../client/sessions';
-import { getAuthJSONRequest } from '../../../../client/request';
+import { getSessionJSONRequest } from '../../../../client/request';
 
 type AccountTileProps = {
   session: Session;
@@ -49,15 +50,12 @@ type AccountTileProps = {
 function AccountTile({ session }: AccountTileProps) {
   const { userId } = session;
 
+  const home = useHref(getHomePath());
+  const reauthPath = useHref(REAUTH_PATH);
   const currentSession = useSession();
   const currentSelected = userId === currentSession.userId;
 
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
-
-  const request = useMemo(
-    () => getAuthJSONRequest(session.baseUrl, session.accessToken),
-    [session]
-  );
+  const request = useMemo(() => getSessionJSONRequest(session), [session]);
   const profile = useUserProfileRequest(userId, request);
 
   const username = getMxIdLocalPart(userId) ?? userId;
@@ -79,8 +77,11 @@ function AccountTile({ session }: AccountTileProps) {
       onClick={
         currentSelected
           ? undefined
-          : () => {
-              setSessionUserId(userId);
+          : async () => {
+              const closed = await sessionManager.prepareSwitch(userId);
+              if (!closed) return;
+              const path = session.expired ? startReauthentication(reauthPath, session) : home;
+              window.history.replaceState(window.history.state, '', path);
               // TODO: remove it one we move atoms per account
               window.location.reload();
             }
@@ -99,7 +100,7 @@ function AccountTile({ session }: AccountTileProps) {
       }
       after={
         <Text style={{ maxWidth: toRem(100) }} as="span" size="L400" truncate>
-          {server}
+          {session.expired ? 'Expired' : server}
         </Text>
       }
     >

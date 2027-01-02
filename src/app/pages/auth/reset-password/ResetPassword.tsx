@@ -12,6 +12,8 @@ import React, { useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { getLoginPath } from '../../pathUtils';
 import { useAuthServer } from '../../../hooks/useAuthServer';
+import { useAuthFlows } from '../../../hooks/useAuthFlows';
+import { OAuthResetPassword } from '../OAuth';
 import { PasswordResetForm } from './PasswordResetForm';
 import { ResetPasswordPathSearchParams } from '../../paths';
 
@@ -27,6 +29,7 @@ const useResetPasswordSearchParams = (
 
 export function ResetPassword() {
   const server = useAuthServer();
+  const { authMetadata } = useAuthFlows();
   const [searchParams] = useSearchParams();
   const resetPasswordSearchParams = useResetPasswordSearchParams(searchParams);
 
@@ -35,7 +38,11 @@ export function ResetPassword() {
       <Text size="H2" priority="400">
         Reset Password
       </Text>
-      <PasswordResetForm defaultEmail={resetPasswordSearchParams.email} />
+      {authMetadata ? (
+        <OAuthResetPassword authMetadata={authMetadata} />
+      ) : (
+        <PasswordResetForm defaultEmail={resetPasswordSearchParams.email} />
+      )}
       <span data-spacing-node />
 
       <Text align="Center">

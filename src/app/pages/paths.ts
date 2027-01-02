@@ -8,6 +8,7 @@ Please see LICENSE file in root of repository for full details.
 */
 
 export const ROOT_PATH = '/';
+export const REAUTH_PATH = '/reauth/';
 
 export type LoginPathSearchParams = {
   username?: string;

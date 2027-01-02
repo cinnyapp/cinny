@@ -10,11 +10,11 @@ Please see LICENSE file in root of repository for full details.
 import { atom, useAtom } from 'jotai';
 import { atomFamily } from 'jotai/utils';
 import { MatrixError } from 'neurone/lib/matrix-request';
-import { postUpload, PostUploadOK } from 'neurone/lib/api/matrix/media/v3/upload';
+import { postUpload } from 'neurone/lib/api/matrix/media/v3/upload';
 import { useCallback } from 'react';
 import { useThrottle } from '../hooks/useThrottle';
 import { UploadContent } from '../utils/matrix';
-import { getAuthUploadRequest, UploadProgress } from '../../client/request';
+import { UploadProgress } from '../../client/request';
 import { useClient } from '../hooks/useClient';
 
 export enum UploadStatus {
@@ -120,14 +120,9 @@ export const useBindUploadAtom = (uploadAtom: UploadAtom, hideFilename?: boolean
   );
 
   const startUpload = useCallback(() => {
-    const request = getAuthUploadRequest<PostUploadOK>(
-      ct.session.baseUrl,
-      ct.session.accessToken,
-      handleProgress
-    );
     const abortController = new AbortController();
 
-    request(
+    ct.requestUpload(
       postUpload({
         searchParams: {
           filename:
@@ -137,7 +132,8 @@ export const useBindUploadAtom = (uploadAtom: UploadAtom, hideFilename?: boolean
         },
         body: file,
       }),
-      abortController.signal
+      abortController.signal,
+      handleProgress
     )
       .then(([error, data]) => {
         if (error) {

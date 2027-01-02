@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Box, Button, Checkbox, color, Spinner, Text } from 'folds';
 import { getJSONRequest } from '../../../../client/request';
+import { sessionManager } from '../../../../client/sessionManager';
 import { ActionUIA, ActionUIAFlowsLoader } from '../../../components/ActionUIA';
 import { SequenceCard } from '../../../components/sequence-card';
 import { SettingTile } from '../../../components/setting-tile';
-import { useAccountManagementActions } from '../../../hooks/useAccountManagement';
 import { useAuthMetadata } from '../../../hooks/useAuthMetadata';
 import { useClient } from '../../../hooks/useClient';
 import { BreakWord } from '../../../styles/Text.css';
@@ -22,7 +22,6 @@ export function DeleteAccount() {
   const ct = useClient();
   const { userId, baseUrl } = ct.session;
   const metadata = useAuthMetadata();
-  const { accountDeactivate } = useAccountManagementActions();
   const [state, setState] = useState<DeletionState>({ step: 'idle' });
   const cancel = () => setState({ step: 'idle' });
 
@@ -36,7 +35,7 @@ export function DeleteAccount() {
   const handleStart = async () => {
     setState({ step: 'checking' });
     try {
-      const url = await getDeletionTarget(getJSONRequest(baseUrl), accountDeactivate, metadata);
+      const url = await getDeletionTarget(getJSONRequest(baseUrl), ct.session.authType, metadata);
       setState(url ? { step: 'external', url } : { step: 'confirm' });
     } catch (error) {
       handleError(error);
@@ -46,7 +45,13 @@ export function DeleteAccount() {
   const handleDelete = async (auth?: object) => {
     setState({ step: 'deleting' });
     try {
-      const authData = await deleteAccount(ct, auth);
+      const authData = await deleteAccount(
+        {
+          requestAuthJSON: ct.requestAuthJSON,
+          clearSession: () => sessionManager.removeFromDevice(ct.session),
+        },
+        auth
+      );
       if (authData) setState({ step: 'authenticate', authData });
     } catch (error) {
       handleError(error);

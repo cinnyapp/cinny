@@ -15,6 +15,7 @@ import { RegisterFlowStatus, useAuthFlows } from '../../../hooks/useAuthFlows';
 import { useParsedLoginFlows } from '../../../hooks/useParsedLoginFlows';
 import { PasswordRegisterForm, SUPPORTED_REGISTER_STAGES } from '../register/PasswordRegisterForm';
 import { OrDivider } from '../../../components/OrDivider';
+import { OAuth } from '../OAuth';
 import { SSOLogin } from '../SSOLogin';
 import { SupportedUIAFlowsLoader } from '../../../components/SupportedUIAFlowsLoader';
 import { getLoginPath } from '../../pathUtils';
@@ -31,7 +32,7 @@ const useRegisterSearchParams = (searchParams: URLSearchParams): RegisterPathSea
     [searchParams]
   );
 
-export function Register() {
+function LegacyRegistration() {
   const server = useAuthServer();
   const { loginFlows, registerFlows } = useAuthFlows();
   const [searchParams] = useSearchParams();
@@ -42,10 +43,7 @@ export function Register() {
   const ssoRedirectUrl = usePathWithOrigin(getLoginPath(server));
 
   return (
-    <Box direction="Column" gap="500">
-      <Text size="H2" priority="400">
-        Register
-      </Text>
+    <>
       {registerFlows.status === RegisterFlowStatus.RegistrationDisabled && !sso && (
         <Text style={{ color: color.Critical.Main }} size="T300">
           Registration has been disabled on this homeserver.
@@ -98,6 +96,20 @@ export function Register() {
           <span data-spacing-node />
         </>
       )}
+    </>
+  );
+}
+
+export function Register() {
+  const server = useAuthServer();
+  const { authMetadata } = useAuthFlows();
+
+  return (
+    <Box direction="Column" gap="500">
+      <Text size="H2" priority="400">
+        Register
+      </Text>
+      {authMetadata ? <OAuth authMetadata={authMetadata} createAccount /> : <LegacyRegistration />}
       <Text size="T300" align="Center">
         Already have an account? <Link to={getLoginPath(server)}>Login</Link>
       </Text>

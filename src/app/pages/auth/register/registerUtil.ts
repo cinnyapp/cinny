@@ -15,7 +15,6 @@ import {
 import { parseMatrixResp } from 'neurone/lib/matrix-request';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useSetAtom } from 'jotai';
 import { LoginPathSearchParams } from '../../paths';
 import { ErrorCode } from '../../../cs-errorcode';
 import {
@@ -26,7 +25,8 @@ import { getHomePath, getLoginPath, withSearchParam } from '../../pathUtils';
 import { getMxIdLocalPart, getMxIdServer } from '../../../utils/matrix';
 import { AuthResponse } from '../../../utils/matrix-uia';
 import { getJSONRequest } from '../../../../client/request';
-import { sessionsAtom, sessionUserIdAtom } from '../../../state/sessions';
+import { sessionStore } from '../../../../client/sessions';
+import { sessionManager } from '../../../../client/sessionManager';
 
 export enum RegisterError {
   UserTaken = 'UserTaken',
@@ -60,7 +60,9 @@ export const register = async (
   requestData: PostRegisterBody
 ): Promise<RegisterResult> => {
   const requestJSON = getJSONRequest(baseUrl);
-  const response = await requestJSON(postRegister({ body: requestData }));
+  const response = await requestJSON(
+    postRegister({ body: { ...requestData, refresh_token: true } })
+  );
   const [registerError, registerResult] = await parseMatrixResp<PostRegisterOK>(response);
 
   if (registerError) {
@@ -148,11 +150,9 @@ export const register = async (
 
 export const useRegisterComplete = () => {
   const navigate = useNavigate();
-  const setSession = useSetAtom(sessionsAtom);
-  const setSessionUserId = useSetAtom(sessionUserIdAtom);
 
   const handleRegisterComplete = useCallback(
-    (data: CustomRegisterResponse) => {
+    async (data: CustomRegisterResponse) => {
       const { response, baseUrl } = data;
 
       const userId = response.user_id;
@@ -160,18 +160,15 @@ export const useRegisterComplete = () => {
       const deviceId = response.device_id;
 
       if (accessToken && deviceId) {
-        setSessionUserId(userId);
-        setSession({
-          type: 'PUT',
-          session: {
-            accessToken,
-            deviceId,
-            userId,
-            baseUrl,
-            expiresInMs: response.expires_in_ms,
-            refreshToken: response.refresh_token,
-          },
+        await sessionStore.add({
+          accessToken,
+          deviceId,
+          userId,
+          baseUrl,
+          expiresInMs: response.expires_in_ms,
+          refreshToken: response.refresh_token,
         });
+        sessionManager.select(userId);
 
         const afterLoginRedirectPath = getAfterLoginRedirectPath();
         deleteAfterLoginRedirectPath();
@@ -187,7 +184,7 @@ export const useRegisterComplete = () => {
         );
       }
     },
-    [navigate, setSession, setSessionUserId]
+    [navigate]
   );
 
   return handleRegisterComplete;

@@ -9,41 +9,47 @@ Please see LICENSE file in root of repository for full details.
 
 /// <reference lib="WebWorker" />
 
-export type {};
+import type { SessionInfo, SessionRequest } from './sw.types';
+
 declare const self: ServiceWorkerGlobalScope;
 
-type SessionInfo = {
-  accessToken: string;
-  baseUrl: string;
-};
+let requestId = 0;
 
-let _requestId = 0;
-const getRequestId = () => {
-  _requestId += 1;
-  return _requestId;
-};
+const pendingSessionRequests = new Map<number, (clientId: string, session?: SessionInfo) => void>();
 
-const pendingSessionRequests = new Map<number, (sessionInfo: SessionInfo | undefined) => void>();
-
-async function requestSession(clientId: string, origin: string): Promise<SessionInfo | undefined> {
+async function requestSession(
+  clientId: string,
+  origin: string,
+  rejected?: SessionRequest['rejected']
+): Promise<SessionInfo | undefined> {
   const client = await self.clients.get(clientId);
   if (!client) return undefined;
 
-  const id = getRequestId();
+  requestId += 1;
+  const id = requestId;
+  const message: SessionRequest = {
+    type: 'session-request',
+    id,
+    origin,
+    rejected,
+  };
+  return new Promise((resolve) => {
+    const timeout = setTimeout(
+      () => {
+        pendingSessionRequests.delete(id);
+        resolve(undefined);
+      },
+      rejected ? 30000 : 3000
+    );
 
-  const sessionPromise = new Promise<SessionInfo | undefined>((resolve) => {
-    pendingSessionRequests.set(id, resolve);
-    client.postMessage({ type: 'session-request', id, origin });
-  });
-
-  const timeout = new Promise<undefined>((resolve) => {
-    setTimeout(() => {
-      resolve(undefined);
+    pendingSessionRequests.set(id, (sourceId, session) => {
+      if (sourceId !== clientId) return;
+      clearTimeout(timeout);
       pendingSessionRequests.delete(id);
-    }, 3000);
+      resolve(session);
+    });
+    client.postMessage(message);
   });
-
-  return Promise.race([sessionPromise, timeout]);
 }
 
 self.addEventListener('install', () => {
@@ -65,13 +71,10 @@ self.addEventListener('message', (event: ExtendableMessageEvent) => {
   const client = event.source as Client | null;
   if (!client) return;
 
-  const { type, id, accessToken, baseUrl } = event.data || {};
-
-  if (type === 'session-request') {
-    const requestResolver = pendingSessionRequests.get(id);
-    pendingSessionRequests.delete(id);
-    requestResolver?.({ accessToken, baseUrl });
-  }
+  const { type, id, userId, deviceId, baseUrl, accessToken } = event.data ?? {};
+  if (type !== 'session-request') return;
+  const session = accessToken ? { userId, deviceId, baseUrl, accessToken } : undefined;
+  pendingSessionRequests.get(id)?.(client.id, session);
 });
 
 const MEDIA_PATHS = ['/_matrix/client/v1/media/download', '/_matrix/client/v1/media/thumbnail'];
@@ -101,20 +104,48 @@ function fetchConfig(token: string): RequestInit {
   };
 }
 
+async function fetchMedia(request: Request, clientId: string): Promise<Response> {
+  const { url } = request;
+  const { origin } = new URL(url);
+  const session = await requestSession(clientId, origin);
+  if (!session || !validMediaRequest(url, session.baseUrl)) return fetch(request);
+  if (!session.userId || !session.deviceId) return fetch(url, fetchConfig(session.accessToken));
+
+  const send = async (current: SessionInfo) => {
+    const response = await fetch(url, fetchConfig(current.accessToken));
+    if (response.status !== 401 && response.status !== 403) return { response };
+
+    const error = await response
+      .clone()
+      .json()
+      .catch(() => undefined);
+    if (error?.errcode === 'M_USER_LOCKED') {
+      await requestSession(clientId, origin, { ...current, error: 'M_USER_LOCKED' });
+    }
+    return { response, error };
+  };
+
+  const { response, error } = await send(session);
+  if (response.status !== 401 || error?.errcode !== 'M_UNKNOWN_TOKEN') return response;
+
+  const next = await requestSession(clientId, origin, {
+    ...session,
+    error: 'M_UNKNOWN_TOKEN',
+    softLogout: error.soft_logout === true,
+  });
+  if (
+    !next ||
+    next.userId !== session.userId ||
+    next.deviceId !== session.deviceId ||
+    next.baseUrl !== session.baseUrl
+  ) {
+    return response;
+  }
+  return (await send(next)).response;
+}
+
 self.addEventListener('fetch', (event: FetchEvent) => {
-  const { url, method } = event.request;
-
-  if (method !== 'GET' || !mediaPath(url)) return;
-
-  const { clientId } = event;
-  if (!clientId) return;
-
-  event.respondWith(
-    requestSession(clientId, new URL(url).origin).then((s) => {
-      if (s && validMediaRequest(url, s.baseUrl)) {
-        return fetch(url, fetchConfig(s.accessToken));
-      }
-      return fetch(event.request);
-    })
-  );
+  const { request, clientId } = event;
+  if (!clientId || request.method !== 'GET' || !mediaPath(request.url)) return;
+  event.respondWith(fetchMedia(request, clientId));
 });

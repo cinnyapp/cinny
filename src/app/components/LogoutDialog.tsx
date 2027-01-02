@@ -7,8 +7,10 @@ https://cinny.in
 Please see LICENSE file in root of repository for full details.
 */
 
-import React, { forwardRef, useCallback } from 'react';
+import React, { forwardRef, ReactNode, useCallback } from 'react';
 import { Dialog, Header, config, Box, Text, Button, Spinner, color } from 'folds';
+import { sessionManager } from '../../client/sessionManager';
+import { useSession } from '../hooks/useSessions';
 import { AsyncStatus, useAsyncCallback } from '../hooks/useAsyncCallback';
 import { useClient } from '../hooks/useClient';
 import { InfoCard } from './info-card';
@@ -18,21 +20,40 @@ import {
   VerificationStatus,
 } from '../hooks/useDeviceVerificationStatus';
 
+function EncryptionWarning() {
+  const ct = useClient();
+  const crossSigning = useCrossSigning();
+  const verificationStatus = useDeviceVerificationStatus(ct.session.userId, ct.session.deviceId);
+
+  if (ct.encryptedRooms.read.size === 0) return null;
+  if (!crossSigning) {
+    return (
+      <InfoCard
+        variant="Critical"
+        title="Alert"
+        description="Enable device verification or export your encrypted data from settings to avoid losing access to your messages."
+      />
+    );
+  }
+  if (verificationStatus !== VerificationStatus.Unverified) return null;
+  return (
+    <InfoCard
+      variant="Critical"
+      title="Unverified Device"
+      description="Verify your device before logging out to save your encrypted messages."
+    />
+  );
+}
+
 type LogoutDialogProps = {
   handleClose: () => void;
+  warning?: ReactNode;
 };
 export const LogoutDialog = forwardRef<HTMLDivElement, LogoutDialogProps>(
-  ({ handleClose }, ref) => {
-    const ct = useClient();
-    const hasEncryptedRoom = ct.encryptedRooms.read.size > 0;
-    const crossSigning = useCrossSigning();
-
-    const verificationStatus = useDeviceVerificationStatus(ct.session.userId, ct.session.deviceId);
-
-    const [logoutState, logout] = useAsyncCallback<void, Error, []>(
-      useCallback(async () => {
-        await ct.logout();
-      }, [ct])
+  ({ handleClose, warning = <EncryptionWarning /> }, ref) => {
+    const session = useSession();
+    const [logoutState, logout] = useAsyncCallback(
+      useCallback(() => sessionManager.logout(session), [session])
     );
 
     const ongoingLogout = logoutState.status === AsyncStatus.Loading;
@@ -52,37 +73,40 @@ export const LogoutDialog = forwardRef<HTMLDivElement, LogoutDialogProps>(
           </Box>
         </Header>
         <Box style={{ padding: config.space.S400 }} direction="Column" gap="400">
-          {hasEncryptedRoom &&
-            (crossSigning ? (
-              verificationStatus === VerificationStatus.Unverified && (
-                <InfoCard
-                  variant="Critical"
-                  title="Unverified Device"
-                  description="Verify your device before logging out to save your encrypted messages."
-                />
-              )
-            ) : (
-              <InfoCard
-                variant="Critical"
-                title="Alert"
-                description="Enable device verification or export your encrypted data from settings to avoid losing access to your messages."
-              />
-            ))}
-          <Text priority="400">You’re about to log out. Are you sure?</Text>
-          {logoutState.status === AsyncStatus.Error && (
-            <Text style={{ color: color.Critical.Main }} size="T300">
-              Failed to logout! {logoutState.error.message}
-            </Text>
+          {warning}
+          {logoutState.status === AsyncStatus.Error ? (
+            <>
+              <Text style={{ color: color.Critical.Main }} size="T300">
+                Logout failed. {logoutState.error instanceof Error && logoutState.error.message}
+              </Text>
+              <Text size="T300">
+                Removing this account from this device will delete its local data and encryption
+                keys. The session may remain active on the server.
+              </Text>
+            </>
+          ) : (
+            <Text priority="400">You’re about to log out. Are you sure?</Text>
           )}
           <Box direction="Column" gap="200">
             <Button
               variant="Critical"
-              onClick={logout}
+              onClick={() => logout().catch(() => undefined)}
               disabled={ongoingLogout}
               before={ongoingLogout && <Spinner variant="Critical" fill="Solid" size="200" />}
             >
-              <Text size="B400">Logout</Text>
+              <Text size="B400">
+                {logoutState.status === AsyncStatus.Error ? 'Retry Logout' : 'Logout'}
+              </Text>
             </Button>
+            {logoutState.status === AsyncStatus.Error && (
+              <Button
+                variant="Critical"
+                fill="Soft"
+                onClick={() => sessionManager.removeFromDevice(session)}
+              >
+                <Text size="B400">Remove from This Device</Text>
+              </Button>
+            )}
             <Button variant="Secondary" fill="Soft" onClick={handleClose} disabled={ongoingLogout}>
               <Text size="B400">Cancel</Text>
             </Button>

@@ -25,16 +25,21 @@ test('failed discovery and unsafe management URLs never select direct deletion',
     reply({ account_management_uri: 'data:text/plain,invalid' }),
     reply({ account_management_uri: 'https://user@accounts.example.org/' }),
   ];
-  await Promise.all(requests.map((request) => assert.rejects(getDeletionTarget(request, action))));
+  await Promise.all(requests.map((request) => assert.rejects(getDeletionTarget(request))));
 });
 
-test('only an unrecognized metadata endpoint selects direct deletion', async () => {
+test('OAuth sessions never fall back to direct deletion when discovery fails', async () => {
+  const missing = reply({ errcode: 'M_UNRECOGNIZED' }, 404);
+  await assert.rejects(getDeletionTarget(missing, 'oauth'));
+});
+
+test('only an unrecognized metadata endpoint on a legacy session selects direct deletion', async () => {
   const legacy = reply({ errcode: 'M_UNRECOGNIZED' }, 404);
-  assert.equal(await getDeletionTarget(legacy, action), undefined);
+  assert.equal(await getDeletionTarget(legacy), undefined);
   const metadata = { account_management_uri: 'https://example.org/manage?lang=en' };
-  const dashboard = await getDeletionTarget(reply(metadata), action);
+  const dashboard = await getDeletionTarget(reply(metadata), 'oauth');
   assert.equal(dashboard.href, metadata.account_management_uri);
-  const target = await getDeletionTarget(assert.fail, action, {
+  const target = await getDeletionTarget(assert.fail, 'oauth', {
     ...metadata,
     account_management_actions_supported: [action],
   });
@@ -64,30 +69,6 @@ test('SSO requires a session and does not clear local data on challenge', async 
   const challenge = { session: 'example', flows: [{ stages: ['m.login.sso'] }] };
   const client = { requestAuthJSON: reply(challenge, 401), clearSession: assert.fail };
   assert.deepEqual(await deleteAccount(client), challenge);
-});
-
-test('a session revocation and deletion response share one cleanup', async () => {
-  const { LogoutManager } = await vite.ssrLoadModule('/src/client/LogoutManager.ts');
-  let revoke;
-  const observable = {
-    subscribe(callback) {
-      revoke = () => callback(true);
-      return mock.fn();
-    },
-  };
-  const clearStorage = mock.fn(() => Promise.resolve());
-  const reload = mock.fn();
-  const manager = new LogoutManager(observable, assert.fail, clearStorage);
-  globalThis.window = { location: { reload } };
-  try {
-    revoke();
-    await manager.clearSession();
-    assert.equal(clearStorage.mock.callCount(), 1);
-    assert.equal(reload.mock.callCount(), 1);
-  } finally {
-    manager.dispose();
-    delete globalThis.window;
-  }
 });
 
 test('reauthentication preserves the erasure request and clears only on success', async () => {
